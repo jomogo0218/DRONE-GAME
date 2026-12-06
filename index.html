@@ -233,7 +233,8 @@
       text-shadow: 0 0 40px rgba(52, 211, 153, 0.85), 0 4px 15px rgba(0, 0, 0, 0.5);
     }
     body.mode-brush #penaltyJumpBtn,
-    body.mode-brush #orientLockBtn {
+    body.mode-brush #orientLockBtn,
+    body.mode-brush .length-btn {
       display: none;
     }
     body.mode-brush #centerHud {
@@ -583,6 +584,9 @@
       </div>
     <header class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20 shadow-lg flex-wrap justify-center max-w-[96vw]">
       <button onclick="soundWhistle(true)" class="px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-sky-300 font-bold">鳴哨</button>
+      <button id="len90Btn" onclick="setMatchLength(90)" class="length-btn px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-100 font-bold border border-white/15">1:30</button>
+      <button id="len120Btn" onclick="setMatchLength(120)" class="length-btn px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-100 font-bold border border-white/15">2分</button>
+      <button id="len180Btn" onclick="setMatchLength(180)" class="length-btn px-2.5 py-1 rounded-full bg-sky-400 active:scale-95 text-xs text-slate-950 font-black border border-sky-100/70">3分</button>
       <button id="brushModeBtn" onclick="toggleBrushMode()" class="px-2.5 py-1 rounded-full bg-emerald-500/30 active:scale-95 text-xs text-emerald-100 font-bold border border-emerald-300/35">刷球</button>
       <button id="penaltyJumpBtn" onclick="jumpToPenalty()" class="px-2.5 py-1 rounded-full bg-amber-500/30 active:scale-95 text-xs text-amber-100 font-bold border border-amber-300/30">點球</button>
       <button onclick="openRecordModal()" class="px-2.5 py-1 rounded-full bg-violet-500/30 active:scale-95 text-xs text-violet-100 font-bold border border-violet-300/30">紀錄</button>
@@ -638,7 +642,12 @@
   <script>
     var blueScore = 0;
     var redScore = 0;
-    var REGULATION_SECONDS = 180;
+    var MATCH_LENGTHS = {
+      90: { seconds: 90, label: '1:30', short: '1:30', speak: '一分半模式' },
+      120: { seconds: 120, label: '2分', short: '2:00', speak: '兩分鐘模式' },
+      180: { seconds: 180, label: '3分', short: '3:00', speak: '三分鐘模式' }
+    };
+    var regulationSeconds = 180;
     var BRUSH_SECONDS = 60;
     var MATCH_SECONDS = 180;
     var remainingSeconds = 180;
@@ -705,6 +714,15 @@
       renderScoreRecords();
     }
 
+    function matchLengthMeta() {
+      return MATCH_LENGTHS[regulationSeconds] || MATCH_LENGTHS[180];
+    }
+
+    function matchLengthNote(note) {
+      var meta = matchLengthMeta();
+      return (note || '正規賽') + ' · ' + meta.label;
+    }
+
     function recordMatchScore(note) {
       pushScoreRecord('match', {
         id: Date.now() + '-m',
@@ -712,7 +730,8 @@
         round: roundNumber,
         blue: blueScore,
         red: redScore,
-        note: note || '正規賽'
+        length: regulationSeconds,
+        note: matchLengthNote(note)
       });
     }
 
@@ -1024,7 +1043,48 @@
     }
 
     function matchDuration() {
-      return mode === 'brush' ? BRUSH_SECONDS : REGULATION_SECONDS;
+      return mode === 'brush' ? BRUSH_SECONDS : regulationSeconds;
+    }
+
+    function syncMatchLengthButtons() {
+      var active = 'px-2.5 py-1 rounded-full bg-sky-400 active:scale-95 text-xs text-slate-950 font-black border border-sky-100/70';
+      var idle = 'px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-100 font-bold border border-white/15';
+      var map = { 90: 'len90Btn', 120: 'len120Btn', 180: 'len180Btn' };
+      Object.keys(map).forEach(function (key) {
+        var btn = document.getElementById(map[key]);
+        if (!btn) return;
+        btn.className = 'length-btn ' + (Number(key) === regulationSeconds ? active : idle);
+      });
+    }
+
+    function setMatchLength(seconds) {
+      getAudioCtx();
+      var meta = MATCH_LENGTHS[seconds];
+      if (!meta) return;
+      pauseTimer();
+      cancelCountdown();
+      clearSpeakChain();
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      regulationSeconds = meta.seconds;
+      mode = 'regulation';
+      MATCH_SECONDS = meta.seconds;
+      remainingSeconds = meta.seconds;
+      matchStarted = false;
+      penaltyRunning = false;
+      penaltyShooter = null;
+      penaltyIndex = 0;
+      roundNumber = 1;
+      blueScore = 0;
+      redScore = 0;
+      document.getElementById('blueScore').textContent = '0';
+      document.getElementById('redScore').textContent = '0';
+      applyBodyClasses();
+      syncOrientGuide();
+      syncMatchLengthButtons();
+      renderTimerDisplay();
+      updateTimerUIState();
+      speakText(meta.speak, 820);
+      requestForceOrientation();
     }
 
     function syncOrientGuide() {
@@ -1062,6 +1122,7 @@
           ? 'score-btn w-14 sm:w-16 py-3 rounded-2xl bg-black/45 active:scale-95 text-emerald-200 text-xl sm:text-2xl font-black border border-emerald-400/40'
           : 'score-btn w-14 sm:w-16 py-3 rounded-2xl bg-black/45 active:scale-95 text-sky-200 text-xl sm:text-2xl font-black border border-sky-400/40';
       }
+      syncMatchLengthButtons();
     }
 
     function toggleBrushMode() {
@@ -1101,8 +1162,8 @@
       pauseTimer();
       cancelCountdown();
       mode = 'regulation';
-      MATCH_SECONDS = REGULATION_SECONDS;
-      remainingSeconds = REGULATION_SECONDS;
+      MATCH_SECONDS = regulationSeconds;
+      remainingSeconds = regulationSeconds;
       matchStarted = false;
       penaltyRunning = false;
       penaltyShooter = null;
@@ -1460,7 +1521,11 @@
         statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
         statusText.textContent = remainingSeconds < MATCH_SECONDS
           ? '暫停中'
-          : (mode === 'brush' ? '刷球大賽' : (roundNumber > 1 ? '第 ' + roundNumber + ' 回合' : '準備中'));
+          : (mode === 'brush'
+            ? '刷球大賽'
+            : (roundNumber > 1
+              ? '第 ' + roundNumber + ' 回合 · ' + matchLengthMeta().label
+              : matchLengthMeta().label + ' 準備中'));
         toggleBtn.disabled = false;
         penaltyMeta.classList.add('hidden');
         endPenaltyBtn.classList.add('hidden');
@@ -1624,7 +1689,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=20').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=21').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
