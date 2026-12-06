@@ -1,4 +1,4 @@
-var CACHE = 'drone-score-v14';
+var CACHE = 'drone-score-v20';
 var APP_FILES = [
   './',
   './index.html',
