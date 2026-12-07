@@ -27,36 +27,40 @@
     </div>
 
     <nav class="tabs" aria-label="排行榜分類">
-      <button class="tab is-active" type="button" data-board="90">1:30 場次</button>
+      <button class="tab is-active" type="button" data-board="90">1.5分 場次</button>
       <button class="tab" type="button" data-board="120">2 分鐘場次</button>
       <button class="tab" type="button" data-board="180">3 分鐘場次</button>
-      <button class="tab" type="button" data-board="brush">刷球大賽</button>
+      <button class="tab" type="button" data-board="brush-none">刷分 無刷</button>
+      <button class="tab" type="button" data-board="brush-yes">刷分 有刷</button>
     </nav>
 
     <section class="panel">
       <div class="panel-head">
-        <h2 id="boardTitle">1:30 場次排行榜</h2>
+        <h2 id="boardTitle">1.5分 場次排行榜</h2>
         <span id="boardCount">0 名選手／隊伍</span>
       </div>
 
-      <div id="podium" class="podium"></div>
+      <div class="board-layout">
+        <div id="podium" class="podium"></div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>排名</th>
-              <th>姓名</th>
-              <th class="num">最高分</th>
-              <th class="num">出場</th>
-              <th class="num">達成時間</th>
-            </tr>
-          </thead>
-          <tbody id="rankBody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>姓名</th>
+                <th class="num">最高分</th>
+                <th class="num">出場</th>
+                <th class="num">達成時間</th>
+              </tr>
+            </thead>
+            <tbody id="rankBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </div>
+  <script src="./js/roster.js"></script>
   <script src="./js/rank.js"></script>
 </body>
 </html>
