@@ -202,10 +202,15 @@
       order: 1;
       justify-content: center;
       flex: 0 0 auto;
-      visibility: hidden;
-      height: 0;
+      visibility: visible;
+      height: auto;
       margin: 0;
-      overflow: hidden;
+      overflow: visible;
+      pointer-events: auto;
+    }
+    body.mode-brush #blueTeamLabel,
+    body.mode-brush .score-hint {
+      display: none !important;
     }
     body.mode-brush .score-block-blue {
       order: 2;
@@ -459,6 +464,64 @@
       color: rgba(148, 163, 184, 0.9);
       font-size: 0.75rem;
     }
+    .player-name-input {
+      margin-top: 0.35rem;
+      width: min(42vw, 180px);
+      padding: 0.32rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(0, 0, 0, 0.42);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      outline: none;
+      pointer-events: auto;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .player-name-input::placeholder {
+      color: rgba(255, 255, 255, 0.55);
+      font-weight: 600;
+    }
+    #gasUrlInput {
+      width: 100%;
+      margin-top: 0.4rem;
+      padding: 0.55rem 0.7rem;
+      border-radius: 0.8rem;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 11px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    body.mode-brush .player-name-input {
+      width: min(70vw, 240px);
+      text-align: center;
+      border-color: rgba(167, 243, 208, 0.4);
+    }
+    .rank-badge {
+      width: 1.6rem;
+      height: 1.6rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      background: rgba(255, 255, 255, 0.1);
+      flex: 0 0 auto;
+    }
+    .rank-badge.rank-1 { background: #f59e0b; color: #111827; }
+    .rank-badge.rank-2 { background: #cbd5e1; color: #111827; }
+    .rank-badge.rank-3 { background: #b45309; color: #fff; }
+    #recordModal .record-scroll {
+      max-height: min(72vh, 560px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
     .score-btn:disabled {
       opacity: 0.38;
       cursor: default;
@@ -502,13 +565,14 @@
 
   <main class="relative flex-1 w-full h-full flex flex-row overflow-hidden">
     <section id="blueCourt" onpointerdown="claimScoreSide(event, 'blue')" onclick="handleCourtClick(event, 'blue')" class="pitch-zone-blue relative flex-1 h-full flex flex-col justify-between p-4 sm:p-6 overflow-hidden">
-      <div class="relative z-10 flex items-center justify-between pointer-events-none">
+      <div class="relative z-10 flex items-center justify-between">
         <div class="flex flex-col items-start gap-0">
-          <span id="blueTeamLabel" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-sky-400/40 text-sky-200 text-xs font-hud font-bold tracking-wider">
+          <span id="blueTeamLabel" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-sky-400/40 text-sky-200 text-xs font-hud font-bold tracking-wider pointer-events-none">
             <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
             藍邊
           </span>
-          <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-sky-100/90" data-team="blue">開始比賽後才能得分</div>
+          <input id="blueNameInput" class="player-name-input" maxlength="16" placeholder="藍隊姓名（選填）" autocomplete="off" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" />
+          <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-sky-100/90 pointer-events-none" data-team="blue">開始比賽後才能得分</div>
         </div>
       </div>
       <div class="score-block score-block-blue relative z-10 my-auto pointer-events-none">
@@ -524,13 +588,14 @@
     </section>
 
     <section id="redCourt" onpointerdown="claimScoreSide(event, 'red')" onclick="handleCourtClick(event, 'red')" class="pitch-zone-red relative flex-1 h-full flex flex-col justify-between p-4 sm:p-6 overflow-hidden">
-      <div class="relative z-10 flex items-center justify-between pointer-events-none">
+      <div class="relative z-10 flex items-center justify-between">
         <div class="flex flex-col items-end gap-0 ml-auto">
-          <span id="redTeamLabel" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-rose-400/40 text-rose-200 text-xs font-hud font-bold tracking-wider">
+          <span id="redTeamLabel" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-rose-400/40 text-rose-200 text-xs font-hud font-bold tracking-wider pointer-events-none">
             紅邊
             <span class="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
           </span>
-          <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-rose-100/90" data-team="red">開始比賽後才能得分</div>
+          <input id="redNameInput" class="player-name-input" maxlength="16" placeholder="紅隊姓名（選填）" autocomplete="off" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" />
+          <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-rose-100/90 pointer-events-none" data-team="red">開始比賽後才能得分</div>
         </div>
       </div>
       <div class="score-block score-block-red relative z-10 my-auto pointer-events-none">
@@ -590,6 +655,7 @@
       <button id="brushModeBtn" onclick="toggleBrushMode()" class="px-2.5 py-1 rounded-full bg-emerald-500/30 active:scale-95 text-xs text-emerald-100 font-bold border border-emerald-300/35">刷球</button>
       <button id="penaltyJumpBtn" onclick="jumpToPenalty()" class="px-2.5 py-1 rounded-full bg-amber-500/30 active:scale-95 text-xs text-amber-100 font-bold border border-amber-300/30">點球</button>
       <button onclick="openRecordModal()" class="px-2.5 py-1 rounded-full bg-violet-500/30 active:scale-95 text-xs text-violet-100 font-bold border border-violet-300/30">紀錄</button>
+      <a href="./rank.html" class="px-2.5 py-1 rounded-full bg-amber-400 active:scale-95 text-xs text-slate-950 font-black border border-amber-100/70">排行榜</a>
       <button onclick="resetMatch()" class="px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-200 font-bold">重置</button>
       <button id="orientLockBtn" onclick="requestForceOrientation()" class="px-2.5 py-1 rounded-full bg-sky-500/30 active:scale-95 text-xs text-sky-100 font-bold border border-sky-400/30">⛶ 橫向</button>
     </header>
@@ -605,7 +671,19 @@
         </div>
         <button onclick="closeRecordModal()" class="px-3 py-1.5 rounded-full bg-white/10 active:scale-95 text-xs font-bold border border-white/15">關閉</button>
       </div>
-      <div class="grid grid-cols-1 gap-3">
+      <div class="mb-3 rounded-2xl border border-white/10 bg-white/5 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-black text-violet-200">Google 試算表資料庫</div>
+          <span id="gasStatusText" class="text-[10px] font-bold text-slate-300">尚未連線</span>
+        </div>
+        <input id="gasUrlInput" placeholder="貼上 Apps Script 網頁應用程式網址" autocomplete="off" />
+        <div class="mt-2 flex gap-2">
+          <button onclick="saveGasUrl()" class="flex-1 py-2 rounded-xl bg-violet-500/20 active:scale-95 text-violet-100 text-xs font-bold border border-violet-300/30">儲存網址</button>
+          <button onclick="syncFromGas(true)" class="flex-1 py-2 rounded-xl bg-white/10 active:scale-95 text-slate-100 text-xs font-bold border border-white/15">立即同步</button>
+        </div>
+      </div>
+      <a href="./rank.html" class="mb-3 flex items-center justify-center py-2.5 rounded-2xl bg-amber-400 active:scale-95 text-slate-950 text-sm font-black">打開官方排行榜</a>
+      <div class="record-scroll grid grid-cols-1 gap-3">
         <section class="rounded-2xl border border-sky-400/20 bg-sky-500/5 p-3">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-black text-sky-200">場次分數紀錄</h3>
@@ -674,8 +752,77 @@
     var englishVoice = null;
     var COUNT_WORDS = { 10: 'ten', 9: 'nine', 8: 'eight', 7: 'seven', 6: 'six', 5: 'five', 4: 'four', 3: 'three', 2: 'two', 1: 'one' };
     var SCORE_RECORD_KEY = 'chsh-drone-score-records-v1';
+    var PLAYER_NAME_KEY = 'chsh-drone-player-names-v1';
+    var GAS_URL_KEY = 'chsh-drone-gas-url-v1';
+    var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbw4UuF64TfP8u7r73_BVorC3eMmmufKxFsxNkdAsRi267L4i-cw256ic8PrgjRNZKV0Kw/exec';
     var SCORE_RECORD_LIMIT = 40;
     var scoreRecords = { match: [], brush: [] };
+    var gasBusy = false;
+
+    function cleanName(value) {
+      return String(value || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    }
+
+    function escapeHtml(value) {
+      return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function nameInput(id) {
+      return document.getElementById(id);
+    }
+
+    function readBlueName(fallback) {
+      var input = nameInput('blueNameInput');
+      return cleanName(input && input.value) || fallback;
+    }
+
+    function readRedName(fallback) {
+      var input = nameInput('redNameInput');
+      return cleanName(input && input.value) || fallback;
+    }
+
+    function persistNames() {
+      try {
+        localStorage.setItem(PLAYER_NAME_KEY, JSON.stringify({
+          blue: readBlueName(''),
+          red: readRedName('')
+        }));
+      } catch (err) {}
+    }
+
+    function loadNames() {
+      try {
+        var parsed = JSON.parse(localStorage.getItem(PLAYER_NAME_KEY) || '{}');
+        var blue = nameInput('blueNameInput');
+        var red = nameInput('redNameInput');
+        if (blue && parsed.blue) blue.value = cleanName(parsed.blue);
+        if (red && parsed.red) red.value = cleanName(parsed.red);
+      } catch (err) {}
+    }
+
+    function syncNamePlaceholders() {
+      var blue = nameInput('blueNameInput');
+      var red = nameInput('redNameInput');
+      if (blue) blue.placeholder = mode === 'brush' ? '選手姓名（必填）' : '藍隊姓名（選填）';
+      if (red) red.placeholder = '紅隊姓名（選填）';
+    }
+
+    function ensureBrushName() {
+      var blue = nameInput('blueNameInput');
+      var name = readBlueName('');
+      while (!name) {
+        var typed = window.prompt('刷球一定要記錄姓名，請輸入選手姓名', '');
+        if (typed === null) return false;
+        name = cleanName(typed);
+        if (name && blue) blue.value = name;
+      }
+      persistNames();
+      return true;
+    }
 
     function loadScoreRecords() {
       try {
@@ -695,6 +842,96 @@
       } catch (err) {}
     }
 
+    function gasUrl() {
+      try {
+        var saved = String(localStorage.getItem(GAS_URL_KEY) || '').trim();
+        return saved || DEFAULT_GAS_URL;
+      } catch (err) {
+        return DEFAULT_GAS_URL;
+      }
+    }
+
+    function setGasStatus(text, ok) {
+      var el = document.getElementById('gasStatusText');
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'text-[10px] font-bold ' + (ok === true ? 'text-emerald-300' : ok === false ? 'text-rose-300' : 'text-slate-300');
+    }
+
+    function fillGasUrlInput() {
+      var input = document.getElementById('gasUrlInput');
+      if (input) input.value = gasUrl();
+    }
+
+    function saveGasUrl() {
+      var input = document.getElementById('gasUrlInput');
+      var url = String(input && input.value || '').trim();
+      try {
+        if (url) localStorage.setItem(GAS_URL_KEY, url);
+        else localStorage.removeItem(GAS_URL_KEY);
+      } catch (err) {}
+      if (!url) {
+        setGasStatus('尚未連線');
+        return;
+      }
+      syncFromGas(true);
+    }
+
+    function applyGasData(data) {
+      if (!data || data.ok === false) return false;
+      if (Array.isArray(data.match)) scoreRecords.match = data.match;
+      if (Array.isArray(data.brush)) scoreRecords.brush = data.brush;
+      saveScoreRecords();
+      renderScoreRecords();
+      return true;
+    }
+
+    function gasRequest(action, payload) {
+      var url = gasUrl();
+      if (!url) return Promise.resolve(null);
+      var body = payload || {};
+      body.action = action;
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      }).then(function (res) {
+        return res.json();
+      });
+    }
+
+    function syncFromGas(showStatus) {
+      if (!gasUrl()) {
+        if (showStatus) setGasStatus('尚未連線');
+        return Promise.resolve(false);
+      }
+      if (gasBusy) return Promise.resolve(false);
+      gasBusy = true;
+      if (showStatus) setGasStatus('同步中…');
+      return gasRequest('list').then(function (data) {
+        var ok = applyGasData(data);
+        setGasStatus(ok ? '已連線 Google 試算表' : '同步失敗', ok);
+        return ok;
+      }).catch(function () {
+        setGasStatus('同步失敗，改用本機紀錄', false);
+        return false;
+      }).then(function (ok) {
+        gasBusy = false;
+        return ok;
+      });
+    }
+
+    function pushToGas(kind, entry) {
+      if (!gasUrl() || !entry) return;
+      var action = kind === 'brush' ? 'saveBrush' : 'saveMatch';
+      gasRequest(action, { record: entry }).then(function (data) {
+        if (applyGasData(data)) setGasStatus('已寫入 Google 試算表', true);
+        else setGasStatus('寫入失敗，已存在本機', false);
+      }).catch(function () {
+        setGasStatus('寫入失敗，已存在本機', false);
+      });
+    }
+
     function formatRecordTime(ts) {
       var d = new Date(ts || Date.now());
       var mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -712,6 +949,7 @@
       }
       saveScoreRecords();
       renderScoreRecords();
+      pushToGas(kind, entry);
     }
 
     function matchLengthMeta() {
@@ -724,10 +962,13 @@
     }
 
     function recordMatchScore(note) {
+      persistNames();
       pushScoreRecord('match', {
         id: Date.now() + '-m',
         at: Date.now(),
         round: roundNumber,
+        blueName: readBlueName(''),
+        redName: readRedName(''),
         blue: blueScore,
         red: redScore,
         length: regulationSeconds,
@@ -736,11 +977,92 @@
     }
 
     function recordBrushScore() {
+      if (!ensureBrushName()) {
+        window.alert('刷球一定要記錄姓名，這局尚未寫入排行榜。');
+        return;
+      }
       pushScoreRecord('brush', {
         id: Date.now() + '-b',
         at: Date.now(),
+        name: readBlueName(''),
         score: blueScore
       });
+    }
+
+    function rankRows(mapList) {
+      var rows = mapList.slice().sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return (b.at || 0) - (a.at || 0);
+      });
+      var lastScore = null;
+      var lastRank = 0;
+      rows.forEach(function (row, index) {
+        if (lastScore === null || row.score !== lastScore) lastRank = index + 1;
+        row.rank = lastRank;
+        lastScore = row.score;
+      });
+      return rows;
+    }
+
+    function matchLengthOf(item) {
+      var seconds = Number(item && item.length);
+      if (seconds === 90 || seconds === 120 || seconds === 180) return seconds;
+      return 180;
+    }
+
+    function buildMatchRanks(lengthSeconds) {
+      var best = {};
+      scoreRecords.match.forEach(function (item) {
+        if (matchLengthOf(item) !== lengthSeconds) return;
+        [
+          { name: cleanName(item.blueName), score: Number(item.blue) || 0, at: item.at },
+          { name: cleanName(item.redName), score: Number(item.red) || 0, at: item.at }
+        ].forEach(function (side) {
+          if (!side.name) return;
+          var current = best[side.name];
+          if (!current || side.score > current.score || (side.score === current.score && side.at > current.at)) {
+            best[side.name] = { name: side.name, score: side.score, at: side.at };
+          }
+        });
+      });
+      return rankRows(Object.keys(best).map(function (key) { return best[key]; }));
+    }
+
+    function buildBrushRanks() {
+      var best = {};
+      scoreRecords.brush.forEach(function (item) {
+        var name = cleanName(item.name);
+        if (!name) return;
+        var score = Number(item.score) || 0;
+        var current = best[name];
+        if (!current || score > current.score || (score === current.score && item.at > current.at)) {
+          best[name] = { name: name, score: score, at: item.at };
+        }
+      });
+      return rankRows(Object.keys(best).map(function (key) { return best[key]; }));
+    }
+
+    function rankBadge(rank) {
+      var extra = rank <= 3 ? ' rank-' + rank : '';
+      return '<span class="rank-badge' + extra + '">' + rank + '</span>';
+    }
+
+    function renderRankList(el, rows, emptyText, scoreLabel) {
+      if (!el) return;
+      if (!rows.length) {
+        el.innerHTML = '<div class="record-empty">' + emptyText + '</div>';
+        return;
+      }
+      el.innerHTML = rows.map(function (row) {
+        return '<div class="record-item">'
+          + '<div class="flex items-center gap-2 min-w-0">'
+          + rankBadge(row.rank)
+          + '<div class="min-w-0"><div class="text-xs font-black text-white truncate">' + escapeHtml(row.name) + '</div>'
+          + '<div class="text-[11px] text-slate-300 mt-0.5">' + scoreLabel + ' <span class="font-black text-base text-amber-200">' + row.score + '</span></div></div>'
+          + '</div>'
+          + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(row.at) + '</div>'
+          + '</div>';
+      }).join('');
     }
 
     function renderScoreRecords() {
@@ -754,9 +1076,11 @@
         matchList.innerHTML = '<div class="record-empty">尚無場次紀錄</div>';
       } else {
         matchList.innerHTML = scoreRecords.match.map(function (item) {
+          var blueName = escapeHtml(cleanName(item.blueName) || '藍方');
+          var redName = escapeHtml(cleanName(item.redName) || '紅方');
           return '<div class="record-item">'
-            + '<div><div class="text-xs font-black text-white">第 ' + item.round + ' 場 · ' + (item.note || '正規賽') + '</div>'
-            + '<div class="text-[11px] text-slate-300 mt-0.5">藍 <span class="text-sky-300 font-black">' + item.blue + '</span> : <span class="text-rose-300 font-black">' + item.red + '</span> 紅</div></div>'
+            + '<div><div class="text-xs font-black text-white">第 ' + item.round + ' 場 · ' + escapeHtml(item.note || '正規賽') + '</div>'
+            + '<div class="text-[11px] text-slate-300 mt-0.5">' + blueName + ' <span class="text-sky-300 font-black">' + item.blue + '</span> : <span class="text-rose-300 font-black">' + item.red + '</span> ' + redName + '</div></div>'
             + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(item.at) + '</div>'
             + '</div>';
         }).join('');
@@ -767,7 +1091,7 @@
       } else {
         brushList.innerHTML = scoreRecords.brush.map(function (item, index) {
           return '<div class="record-item">'
-            + '<div><div class="text-xs font-black text-white">刷球第 ' + (scoreRecords.brush.length - index) + ' 局</div>'
+            + '<div><div class="text-xs font-black text-white">' + escapeHtml(cleanName(item.name) || '未命名') + '</div>'
             + '<div class="text-[11px] text-slate-300 mt-0.5">得分 <span class="text-emerald-300 font-black text-base">' + item.score + '</span></div></div>'
             + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(item.at) + '</div>'
             + '</div>';
@@ -779,8 +1103,10 @@
     }
 
     function openRecordModal() {
+      fillGasUrlInput();
       renderScoreRecords();
       document.getElementById('recordModal').classList.add('is-open');
+      syncFromGas(true);
     }
 
     function closeRecordModal() {
@@ -794,6 +1120,14 @@
       scoreRecords[kind] = [];
       saveScoreRecords();
       renderScoreRecords();
+      if (gasUrl()) {
+        gasRequest(kind === 'match' ? 'clearMatch' : 'clearBrush').then(function (data) {
+          applyGasData(data);
+          setGasStatus('已清除試算表紀錄', true);
+        }).catch(function () {
+          setGasStatus('試算表清除失敗，本機已清除', false);
+        });
+      }
     }
 
     function voiceLang(voice) {
@@ -1089,6 +1423,7 @@
 
     function syncOrientGuide() {
       var brush = mode === 'brush';
+      syncNamePlaceholders();
       document.getElementById('orientGuideBadge').textContent = '請轉成橫向';
       document.getElementById('orientGuideTitle').textContent = '請將手機轉為橫向螢幕';
       document.getElementById('orientGuideText').textContent = brush
@@ -1137,6 +1472,7 @@
     function enterBrushMode() {
       pauseTimer();
       cancelCountdown();
+      ensureBrushName();
       mode = 'brush';
       MATCH_SECONDS = BRUSH_SECONDS;
       remainingSeconds = BRUSH_SECONDS;
@@ -1592,7 +1928,7 @@
     }
 
     function handleCourtClick(event, team) {
-      if (event.target.closest('button')) return;
+      if (event.target.closest('button') || event.target.closest('input')) return;
       if (!canScore(team) || sideTemporarilyBlocked(team)) return;
       createRipple(event, team);
       changeScore(team, 1);
@@ -1682,6 +2018,15 @@
     });
 
     loadScoreRecords();
+    loadNames();
+    fillGasUrlInput();
+    syncFromGas(false);
+    ['blueNameInput', 'redNameInput'].forEach(function (id) {
+      var input = nameInput(id);
+      if (!input) return;
+      input.addEventListener('change', persistNames);
+      input.addEventListener('blur', persistNames);
+    });
     renderScoreRecords();
     syncOrientGuide();
     renderTimerDisplay();
@@ -1689,7 +2034,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=21').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=26').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });

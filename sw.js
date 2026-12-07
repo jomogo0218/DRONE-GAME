@@ -1,7 +1,10 @@
-var CACHE = 'drone-score-v21';
+var CACHE = 'drone-score-v26';
 var APP_FILES = [
   './',
   './index.html',
+  './rank.html',
+  './css/rank.css',
+  './js/rank.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'

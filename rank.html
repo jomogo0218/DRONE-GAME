@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>CHSH DRONE TEAM 官方排行榜</title>
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="./css/rank.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-kicker">CHSH DRONE TEAM</div>
+        <h1>官方排行榜</h1>
+        <p>嘉華中學無人機足球 · 分項最高分排名</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="./index.html">返回計分器</a>
+        <button id="refreshBtn" class="btn btn-primary" type="button">重新整理</button>
+      </div>
+    </header>
+
+    <div class="status-row">
+      <div id="rankStatus">資料來源：本機紀錄</div>
+      <div id="updatedAt">畫面更新 --/-- --:--</div>
+    </div>
+
+    <nav class="tabs" aria-label="排行榜分類">
+      <button class="tab is-active" type="button" data-board="90">1:30 場次</button>
+      <button class="tab" type="button" data-board="120">2 分鐘場次</button>
+      <button class="tab" type="button" data-board="180">3 分鐘場次</button>
+      <button class="tab" type="button" data-board="brush">刷球大賽</button>
+    </nav>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="boardTitle">1:30 場次排行榜</h2>
+        <span id="boardCount">0 名選手／隊伍</span>
+      </div>
+
+      <div id="podium" class="podium"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th>姓名</th>
+              <th class="num">最高分</th>
+              <th class="num">出場</th>
+              <th class="num">達成時間</th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <script src="./js/rank.js"></script>
+</body>
+</html>
