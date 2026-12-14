@@ -73,8 +73,18 @@
     return typeof root.rosterBrushType === 'function' ? root.rosterBrushType(name) : '';
   }
 
-  function playerCanBrushRank(name) {
-    return typeof root.canBrushRank === 'function' && root.canBrushRank(name);
+  function normalizeBrushType(value) {
+    return value === '有刷' || value === '無刷' ? value : '';
+  }
+
+  function readSelectedBrushType() {
+    var select = nameInput('brushTypeSelect');
+    return normalizeBrushType(select && select.value);
+  }
+
+  function setSelectedBrushType(value) {
+    var select = nameInput('brushTypeSelect');
+    if (select) select.value = normalizeBrushType(value);
   }
 
   function fillBrushNameSelect(force) {
@@ -83,30 +93,15 @@
     if (!force && select.getAttribute('data-filled') === '1') return;
     var previous = cleanName(select.value);
     while (select.options.length > 0) select.remove(0);
-    Array.prototype.slice.call(select.querySelectorAll('optgroup')).forEach(function (og) {
-      og.remove();
-    });
     var placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = '選擇選手姓名';
+    placeholder.textContent = '① 選擇選手姓名';
     select.appendChild(placeholder);
-
-    var groups = { '無刷': [], '有刷': [], '': [] };
     (root.DRONE_PLAYERS || []).forEach(function (player) {
-      var key = player.brush === '有刷' || player.brush === '無刷' ? player.brush : '';
-      groups[key].push(player.name);
-    });
-    [['無刷', '無刷組'], ['有刷', '有刷組'], ['', '尚未標示有刷／無刷']].forEach(function (pair) {
-      if (!groups[pair[0]].length) return;
-      var group = document.createElement('optgroup');
-      group.label = pair[1];
-      groups[pair[0]].forEach(function (name) {
-        var option = document.createElement('option');
-        option.value = name;
-        option.textContent = name;
-        group.appendChild(option);
-      });
-      select.appendChild(group);
+      var option = document.createElement('option');
+      option.value = player.name;
+      option.textContent = player.name;
+      select.appendChild(option);
     });
     select.setAttribute('data-filled', '1');
     if (previous && playerOnRoster(previous)) {
@@ -138,6 +133,7 @@
       }
       if (mode === 'brush') {
         saved.brush = readBlueName('');
+        saved.brushType = readSelectedBrushType();
       } else {
         saved.blue = readBlueName('');
         saved.red = readRedName('');
@@ -255,6 +251,7 @@
       if (blue && parsed.blue) blue.value = cleanName(parsed.blue);
       if (red && parsed.red) red.value = cleanName(parsed.red);
       if (brush && playerOnRoster(parsed.brush)) brush.value = cleanName(parsed.brush);
+      if (normalizeBrushType(parsed.brushType)) setSelectedBrushType(parsed.brushType);
     } catch (err) {}
   }
 
@@ -268,17 +265,20 @@
   function ensureBrushName() {
     fillBrushNameSelect();
     var select = nameInput('blueNameSelect');
+    var typeSelect = nameInput('brushTypeSelect');
     var name = readBlueName('');
-    if (playerCanBrushRank(name)) {
+    var brushType = readSelectedBrushType();
+    if (playerOnRoster(name) && brushType) {
       persistNames();
       return true;
     }
-    if (playerOnRoster(name)) {
-      root.alert(name + ' 尚未標示有刷或無刷，這局不能進入刷分排行榜。');
-    } else {
-      root.alert('刷球賽請從名單選擇選手姓名，只有名單內的學生可以進入排行榜。');
+    if (!playerOnRoster(name)) {
+      root.alert('請先從名單選擇選手姓名。');
+      if (select) select.focus();
+      return false;
     }
-    if (select) select.focus();
+    root.alert('請再選擇這一局是有刷還是無刷。');
+    if (typeSelect) typeSelect.focus();
     return false;
   }
 
@@ -454,17 +454,37 @@
       id: Date.now() + '-b',
       at: Date.now(),
       name: brushName,
-      brushType: playerBrushType(brushName),
+      brushType: readSelectedBrushType(),
       score: blueScore
     });
   }
 
+  function renderBrushRecordList(listId, countId, items, emptyText) {
+    var list = document.getElementById(listId);
+    var count = document.getElementById(countId);
+    if (!list) return;
+    if (!items.length) {
+      list.innerHTML = '<div class="record-empty">' + emptyText + '</div>';
+    } else {
+      list.innerHTML = items.map(function (item) {
+        return '<div class="record-item">'
+          + '<div><div class="text-xs font-black text-white">' + escapeHtml(cleanName(item.name) || '未命名') + '</div>'
+          + '<div class="text-[11px] text-slate-300 mt-0.5">得分 <span class="text-emerald-300 font-black text-base">' + item.score + '</span></div></div>'
+          + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(item.at) + '</div>'
+          + '</div>';
+      }).join('');
+    }
+    if (count) count.textContent = items.length + ' 筆';
+  }
+
+  function recordedBrushType(item) {
+    return normalizeBrushType(item && item.brushType) || playerBrushType(item && item.name);
+  }
+
   function renderScoreRecords() {
     var matchList = document.getElementById('matchRecordList');
-    var brushList = document.getElementById('brushRecordList');
     var matchCount = document.getElementById('matchRecordCount');
-    var brushCount = document.getElementById('brushRecordCount');
-    if (!matchList || !brushList) return;
+    if (!matchList) return;
 
     if (!scoreRecords.match.length) {
       matchList.innerHTML = '<div class="record-empty">尚無場次紀錄</div>';
@@ -479,22 +499,17 @@
           + '</div>';
       }).join('');
     }
-
-    if (!scoreRecords.brush.length) {
-      brushList.innerHTML = '<div class="record-empty">尚無刷球紀錄</div>';
-    } else {
-      brushList.innerHTML = scoreRecords.brush.map(function (item) {
-        var brushLabel = item.brushType || playerBrushType(item.name);
-        return '<div class="record-item">'
-          + '<div><div class="text-xs font-black text-white">' + escapeHtml(cleanName(item.name) || '未命名') + (brushLabel ? ' · ' + escapeHtml(brushLabel) : '') + '</div>'
-          + '<div class="text-[11px] text-slate-300 mt-0.5">得分 <span class="text-emerald-300 font-black text-base">' + item.score + '</span></div></div>'
-          + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(item.at) + '</div>'
-          + '</div>';
-      }).join('');
-    }
-
     if (matchCount) matchCount.textContent = scoreRecords.match.length + ' 筆';
-    if (brushCount) brushCount.textContent = scoreRecords.brush.length + ' 筆';
+
+    var noneItems = [];
+    var yesItems = [];
+    scoreRecords.brush.forEach(function (item) {
+      var type = recordedBrushType(item);
+      if (type === '無刷') noneItems.push(item);
+      else if (type === '有刷') yesItems.push(item);
+    });
+    renderBrushRecordList('brushNoneRecordList', 'brushNoneRecordCount', noneItems, '尚無無刷紀錄');
+    renderBrushRecordList('brushYesRecordList', 'brushYesRecordCount', yesItems, '尚無有刷紀錄');
   }
 
   function openRecordModal() {
@@ -856,7 +871,7 @@
     cancelCountdown();
     mode = 'brush';
     applyBodyClasses();
-    ensureBrushName();
+    fillBrushNameSelect();
     MATCH_SECONDS = BRUSH_SECONDS;
     remainingSeconds = BRUSH_SECONDS;
     matchStarted = false;
@@ -909,6 +924,7 @@
       pauseTimer(true);
       return;
     }
+    if (mode === 'brush' && !ensureBrushName()) return;
     if (mode === 'brush' && remainingSeconds === 0) {
       blueScore = 0;
       redScore = 0;
@@ -1435,7 +1451,7 @@
     bindAvatarInput('red');
     fillGasUrlInput();
     syncFromGas(false);
-    ['blueNameInput', 'redNameInput', 'blueNameSelect'].forEach(function (id) {
+    ['blueNameInput', 'redNameInput', 'blueNameSelect', 'brushTypeSelect'].forEach(function (id) {
       var input = nameInput(id);
       if (!input) return;
       input.addEventListener('input', persistNames);
@@ -1449,7 +1465,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=31').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=32').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });

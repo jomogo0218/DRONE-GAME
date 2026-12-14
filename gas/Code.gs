@@ -254,9 +254,9 @@ function saveBrush_(record) {
   if (!Object.prototype.hasOwnProperty.call(roster.map, brushName)) {
     return { ok: false, error: '刷球賽只有名單內的學生可以排名' };
   }
-  var brushType = roster.map[brushName] || '';
+  var brushType = String(record.brushType || '');
   if (brushType !== '有刷' && brushType !== '無刷') {
-    return { ok: false, error: '這位學生尚未標示有刷或無刷' };
+    return { ok: false, error: '請選擇這一局是有刷還是無刷' };
   }
 
   var id = String(record.id || (Date.now() + '-b'));

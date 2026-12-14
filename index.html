@@ -53,7 +53,12 @@
             </label>
             <input id="blueNameInput" class="player-name-input" maxlength="16" placeholder="藍隊姓名（選填）" autocomplete="off" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" />
             <select id="blueNameSelect" class="player-name-select" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-              <option value="">選擇選手姓名</option>
+              <option value="">① 選擇選手姓名</option>
+            </select>
+            <select id="brushTypeSelect" class="player-name-select" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+              <option value="">② 選擇有刷或無刷</option>
+              <option value="無刷">無刷</option>
+              <option value="有刷">有刷</option>
             </select>
           </div>
           <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-sky-100/90 pointer-events-none" data-team="blue">開始比賽後才能得分</div>
@@ -184,10 +189,17 @@
         </section>
         <section class="rounded-2xl border border-emerald-400/20 bg-emerald-500/5 p-3">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-black text-emerald-200">刷球大賽分數紀錄</h3>
-            <span id="brushRecordCount" class="text-[10px] font-bold text-emerald-300/80">0 筆</span>
+            <h3 class="text-sm font-black text-emerald-200">刷分 無刷</h3>
+            <span id="brushNoneRecordCount" class="text-[10px] font-bold text-emerald-300/80">0 筆</span>
           </div>
-          <div id="brushRecordList" class="record-list"></div>
+          <div id="brushNoneRecordList" class="record-list"></div>
+        </section>
+        <section class="rounded-2xl border border-teal-400/20 bg-teal-500/5 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-black text-teal-200">刷分 有刷</h3>
+            <span id="brushYesRecordCount" class="text-[10px] font-bold text-teal-300/80">0 筆</span>
+          </div>
+          <div id="brushYesRecordList" class="record-list"></div>
         </section>
       </div>
       <div class="mt-3 flex gap-2">

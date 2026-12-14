@@ -878,7 +878,7 @@ body.mode-brush #countdownModal {
 
 body.mode-brush .player-name-input,
 body.mode-brush .player-name-select {
-  width: min(70vw, 240px);
+  width: min(46vw, 180px);
   text-align: center;
   border-color: rgba(167, 243, 208, 0.4);
 }
@@ -909,7 +909,8 @@ body.mode-brush .player-name-select {
 body.mode-brush #blueNameInput {
   display: none;
 }
-body.mode-brush #blueNameSelect {
+body.mode-brush #blueNameSelect,
+body.mode-brush #brushTypeSelect {
   display: block;
 }
 
@@ -959,6 +960,7 @@ body.mode-brush #blueNameSelect {
 
 body.mode-brush .player-id-row {
   justify-content: center;
+  flex-wrap: wrap;
 }
 
 .rank-badge {

@@ -92,7 +92,7 @@
     var best = {};
     scoreRecords.brush.forEach(function (item) {
       var name = cleanName(item.name);
-      if (!(typeof window.canBrushRank === 'function' && window.canBrushRank(name))) return;
+      if (!(typeof window.isRosterName === 'function' && window.isRosterName(name))) return;
       if (brushTypeOf(item) !== brushType) return;
       var score = Number(item.score) || 0;
       var current = best[name];
@@ -229,7 +229,7 @@
 
     var body = document.getElementById('rankBody');
     if (!ranks.length) {
-      body.innerHTML = '<tr><td colspan="5" class="empty">' + (board.kind === 'brush' ? '這個刷分組還沒有可排名的成績。只有名單內且已標示有刷或無刷的學生會進入排行榜。' : '這個項目還沒有可排名的成績。場次需填寫姓名才會進入排行榜。') + '</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="empty">' + (board.kind === 'brush' ? '這個刷分組還沒有可排名的成績。同一人有刷與無刷會分開計算。' : '這個項目還沒有可排名的成績。場次需填寫姓名才會進入排行榜。') + '</td></tr>';
       return;
     }
     body.innerHTML = ranks.map(function (row) {
