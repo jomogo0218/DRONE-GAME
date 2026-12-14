@@ -40,7 +40,10 @@
   var AVATAR_KEY = 'chsh-drone-avatars-v1';
   var avatarMap = {};
   var GAS_URL_KEY = 'chsh-drone-gas-url-v1';
-  var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbw4UuF64TfP8u7r73_BVorC3eMmmufKxFsxNkdAsRi267L4i-cw256ic8PrgjRNZKV0Kw/exec';
+  var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyj4TyGJjRhlu5U1bTZ_vFF86C80HotK8_3IH5C6LHHPNw6J-chC3sHizVHcvJH6Nsw_Q/exec';
+  var LEGACY_GAS_URLS = [
+    'https://script.google.com/macros/s/AKfycbw4UuF64TfP8u7r73_BVorC3eMmmufKxFsxNkdAsRi267L4i-cw256ic8PrgjRNZKV0Kw/exec'
+  ];
   var SCORE_RECORD_LIMIT = 40;
   var scoreRecords = { match: [], brush: [] };
   var gasBusy = false;
@@ -303,7 +306,8 @@
   function gasUrl() {
     try {
       var saved = String(localStorage.getItem(GAS_URL_KEY) || '').trim();
-      return saved || DEFAULT_GAS_URL;
+      if (!saved || LEGACY_GAS_URLS.indexOf(saved) !== -1) return DEFAULT_GAS_URL;
+      return saved;
     } catch (err) {
       return DEFAULT_GAS_URL;
     }
@@ -1465,7 +1469,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=32').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=33').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
