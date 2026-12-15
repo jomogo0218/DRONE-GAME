@@ -1,11 +1,11 @@
-/* 2026-12-15 修補：1.5/2/3 分鐘對抗賽（含點球）不輸入姓名與照片；刷分賽保留姓名選單、有刷/無刷與藍邊大頭貼。對抗賽紀錄姓名留空，畫面顯示藍方/紅方，GAS 後端允許空姓名。 */
+/* 2026-12-15 語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
 (function (root) {
   var blueScore = 0;
   var redScore = 0;
   var MATCH_LENGTHS = {
-    90: { seconds: 90, label: '1.5分', short: '1.5分', speak: '一分半模式' },
-    120: { seconds: 120, label: '2分', short: '2:00', speak: '兩分鐘模式' },
-    180: { seconds: 180, label: '3分', short: '3:00', speak: '三分鐘模式' }
+    90: { seconds: 90, label: '1.5分', short: '1.5分', clip: 'mode90' },
+    120: { seconds: 120, label: '2分', short: '2:00', clip: 'mode120' },
+    180: { seconds: 180, label: '3分', short: '3:00', clip: 'mode180' }
   };
   var regulationSeconds = 180;
   var BRUSH_SECONDS = 60;
@@ -33,9 +33,23 @@
   var chineseVoice = null;
   var englishVoice = null;
   var COUNT_WORDS = {
-    10: 'ten', 9: 'nine', 8: 'eight', 7: 'seven', 6: 'six',
-    5: 'five', 4: 'four', 3: 'three', 2: 'two', 1: 'one'
+    10: '十', 9: '九', 8: '八', 7: '七', 6: '六',
+    5: '五', 4: '四', 3: '三', 2: '二', 1: '一'
   };
+  var VOICE_SETTINGS_KEY = 'chsh-drone-voice-settings-v1';
+  var voiceSettings = { rate: 1, voiceVolume: 1, whistleVolume: 1, whistleLength: 1 };
+  function loadVoiceSettings() {
+    try {
+      var raw = JSON.parse(root.localStorage.getItem(VOICE_SETTINGS_KEY) || '{}');
+      ['rate','voiceVolume','whistleVolume','whistleLength'].forEach(function(k){
+        var v = Number(raw[k]); if (isFinite(v) && v > 0) voiceSettings[k] = v;
+      });
+    } catch(e) {}
+  }
+  function saveVoiceSettings() {
+    try { root.localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(voiceSettings)); } catch(e) {}
+  }
+  loadVoiceSettings();
   var SCORE_RECORD_KEY = 'chsh-drone-score-records-v1';
   var PLAYER_NAME_KEY = 'chsh-drone-player-names-v1';
   var AVATAR_KEY = 'chsh-drone-avatars-v1';
@@ -52,6 +66,125 @@
   var speakQueueTimer = null;
   var speakChainTimers = [];
   var speakKeepAlive = null;
+
+  /* 隨機預錄語音包：每種聲音一個 MP3 sprite，片段時間表在 VOICE_MANIFEST。
+     每次開啟頁面隨機選一種；比分用數字片段組合。載入失敗才退回裝置 TTS。 */
+  var VOICE_PACKS = [
+    { id: 'male', label: '男聲', file: 'assets/voice/male.mp3' },
+    { id: 'female', label: '女聲', file: 'assets/voice/female.mp3' },
+    { id: 'cartoon', label: '卡通聲', file: 'assets/voice/cartoon.mp3' },
+    { id: 'kid', label: '活潑小孩聲', file: 'assets/voice/kid.mp3' },
+    { id: 'robot', label: '機器人聲', file: 'assets/voice/robot.mp3' },
+    { id: 'deep', label: '低沉男聲', file: 'assets/voice/deep.mp3' }
+  ];
+  var VOICE_MANIFEST = {"male":{"mode90":[0.0,1.355],"mode120":[1.355,1.404],"mode180":[2.759,1.504],"brushMode":[4.262,2.187],"ready":[6.45,0.481],"start":[6.931,0.726],"continue":[7.657,0.65],"blue":[8.307,0.8],"red":[9.107,0.666],"pause":[9.773,0.692],"remain60":[10.465,1.481],"remain30":[11.946,1.402],"timeUp":[13.348,0.99],"land":[14.338,2.263],"enterPenalty":[16.602,1.579],"penaltyFinal":[18.18,1.273],"blueGoal":[19.454,1.517],"redGoal":[20.97,1.281],"blueDeduct":[22.252,1.415],"redDeduct":[23.666,1.449],"goal":[25.116,0.925],"deduct":[26.041,0.634],"current":[26.676,0.699],"currentBlue":[27.374,1.45],"ratio":[28.825,0.446],"ball":[29.27,0.576],"brushEnd":[29.847,2.079],"blueWin":[31.925,1.098],"redWin":[33.024,1.099],"tie":[34.122,0.567],"penaltyBallEnd":[34.689,1.207],"ordinal":[35.896,0.466],"test":[36.363,1.341],"scoreRatio":[37.704,0.539],"n0":[38.242,0.554],"n1":[38.797,0.214],"n2":[39.011,0.313],"n3":[39.324,0.517],"n4":[39.841,0.436],"n5":[40.277,0.501],"n6":[40.778,0.336],"n7":[41.114,0.407],"n8":[41.521,0.478],"n9":[41.999,0.559],"n10":[42.558,0.533],"n20":[43.091,1.366],"n30":[44.457,0.814],"n40":[45.271,0.721],"n50":[45.992,0.722],"n60":[46.713,0.816],"n70":[47.53,0.715],"n80":[48.245,0.736],"n90":[48.981,0.898],"n100":[49.879,0.633]},"female":{"mode90":[0.0,1.47],"mode120":[1.47,1.281],"mode180":[2.751,1.864],"brushMode":[4.614,2.269],"ready":[6.883,0.434],"start":[7.317,0.736],"continue":[8.054,0.651],"blue":[8.705,0.867],"red":[9.572,0.754],"pause":[10.326,0.805],"remain60":[11.131,1.627],"remain30":[12.758,1.509],"timeUp":[14.267,1.229],"land":[15.495,2.353],"enterPenalty":[17.849,1.618],"penaltyFinal":[19.466,1.367],"blueGoal":[20.834,1.434],"redGoal":[22.267,1.46],"blueDeduct":[23.727,1.3],"redDeduct":[25.027,1.253],"goal":[26.28,0.847],"deduct":[27.128,0.664],"current":[27.791,0.806],"currentBlue":[28.597,1.706],"ratio":[30.304,0.403],"ball":[30.707,0.658],"brushEnd":[31.365,2.199],"blueWin":[33.564,1.3],"redWin":[34.864,1.323],"tie":[36.187,1.065],"penaltyBallEnd":[37.252,1.027],"ordinal":[38.278,0.67],"test":[38.949,1.5],"scoreRatio":[40.448,0.705],"n0":[41.153,0.613],"n1":[41.766,0.373],"n2":[42.139,0.249],"n3":[42.388,0.615],"n4":[43.002,0.471],"n5":[43.473,0.438],"n6":[43.911,0.341],"n7":[44.252,0.504],"n8":[44.756,0.361],"n9":[45.117,0.46],"n10":[45.577,0.627],"n20":[46.205,0.722],"n30":[46.926,0.897],"n40":[47.823,0.875],"n50":[48.698,0.692],"n60":[49.39,0.823],"n70":[50.213,0.767],"n80":[50.98,0.659],"n90":[51.639,0.86],"n100":[52.499,0.535]},"cartoon":{"mode90":[0.0,1.281],"mode120":[1.281,1.62],"mode180":[2.9,1.443],"brushMode":[4.343,2.388],"ready":[6.732,0.744],"start":[7.475,0.739],"continue":[8.215,0.566],"blue":[8.781,0.828],"red":[9.609,0.767],"pause":[10.376,0.754],"remain60":[11.13,1.592],"remain30":[12.721,1.63],"timeUp":[14.351,1.025],"land":[15.376,2.352],"enterPenalty":[17.728,1.47],"penaltyFinal":[19.199,1.341],"blueGoal":[20.54,1.556],"redGoal":[22.096,1.446],"blueDeduct":[23.543,1.491],"redDeduct":[25.033,1.388],"goal":[26.421,0.81],"deduct":[27.231,0.791],"current":[28.022,0.867],"currentBlue":[28.889,1.663],"ratio":[30.553,0.437],"ball":[30.99,0.554],"brushEnd":[31.544,2.503],"blueWin":[34.047,1.231],"redWin":[35.278,1.172],"tie":[36.45,0.721],"penaltyBallEnd":[37.171,1.296],"ordinal":[38.467,0.666],"test":[39.133,1.406],"scoreRatio":[40.539,0.722],"n0":[41.261,0.563],"n1":[41.824,0.563],"n2":[42.387,0.45],"n3":[42.837,0.492],"n4":[43.329,0.483],"n5":[43.812,0.429],"n6":[44.241,0.424],"n7":[44.665,0.638],"n8":[45.303,0.523],"n9":[45.827,0.493],"n10":[46.32,0.584],"n20":[46.904,0.701],"n30":[47.605,0.864],"n40":[48.469,0.685],"n50":[49.154,0.728],"n60":[49.882,0.84],"n70":[50.721,0.774],"n80":[51.495,0.673],"n90":[52.168,0.809],"n100":[52.978,0.665]},"kid":{"mode90":[0.0,1.296],"mode120":[1.296,1.64],"mode180":[2.935,1.837],"brushMode":[4.772,2.336],"ready":[7.109,0.565],"start":[7.674,0.768],"continue":[8.442,0.754],"blue":[9.196,0.79],"red":[9.986,0.732],"pause":[10.718,0.739],"remain60":[11.457,1.32],"remain30":[12.777,1.575],"timeUp":[14.352,1.016],"land":[15.368,2.564],"enterPenalty":[17.932,1.529],"penaltyFinal":[19.462,1.298],"blueGoal":[20.759,1.621],"redGoal":[22.381,1.393],"blueDeduct":[23.774,1.332],"redDeduct":[25.106,1.493],"goal":[26.599,0.81],"deduct":[27.409,0.918],"current":[28.327,0.778],"currentBlue":[29.105,1.422],"ratio":[30.528,0.413],"ball":[30.941,0.578],"brushEnd":[31.519,2.05],"blueWin":[33.568,1.409],"redWin":[34.977,1.207],"tie":[36.184,0.939],"penaltyBallEnd":[37.123,1.603],"ordinal":[38.726,0.326],"test":[39.052,1.288],"scoreRatio":[40.341,0.651],"n0":[40.992,0.561],"n1":[41.553,0.3],"n2":[41.853,0.321],"n3":[42.174,0.484],"n4":[42.658,0.405],"n5":[43.063,0.475],"n6":[43.538,0.433],"n7":[43.97,0.45],"n8":[44.42,0.308],"n9":[44.728,0.547],"n10":[45.276,0.546],"n20":[45.821,0.681],"n30":[46.502,0.794],"n40":[47.296,0.883],"n50":[48.179,0.623],"n60":[48.802,0.893],"n70":[49.695,0.927],"n80":[50.622,0.729],"n90":[51.351,0.929],"n100":[52.28,0.647]},"robot":{"mode90":[0.0,1.525],"mode120":[1.525,1.433],"mode180":[2.958,1.419],"brushMode":[4.377,2.325],"ready":[6.702,0.614],"start":[7.316,0.713],"continue":[8.029,0.672],"blue":[8.701,0.797],"red":[9.499,0.685],"pause":[10.184,0.783],"remain60":[10.967,1.372],"remain30":[12.34,1.481],"timeUp":[13.821,0.933],"land":[14.754,2.497],"enterPenalty":[17.251,1.289],"penaltyFinal":[18.539,1.22],"blueGoal":[19.759,1.594],"redGoal":[21.353,1.263],"blueDeduct":[22.615,1.46],"redDeduct":[24.076,1.225],"goal":[25.301,0.786],"deduct":[26.087,0.663],"current":[26.749,0.738],"currentBlue":[27.488,1.551],"ratio":[29.039,0.464],"ball":[29.504,0.536],"brushEnd":[30.039,2.314],"blueWin":[32.354,1.321],"redWin":[33.675,1.3],"tie":[34.976,0.94],"penaltyBallEnd":[35.916,1.185],"ordinal":[37.101,0.284],"test":[37.384,1.338],"scoreRatio":[38.722,0.75],"n0":[39.471,0.503],"n1":[39.975,0.279],"n2":[40.254,0.301],"n3":[40.555,0.524],"n4":[41.079,0.39],"n5":[41.469,0.454],"n6":[41.923,0.381],"n7":[42.304,0.398],"n8":[42.702,0.346],"n9":[43.048,0.493],"n10":[43.541,0.518],"n20":[44.059,0.652],"n30":[44.711,0.779],"n40":[45.49,0.822],"n50":[46.311,0.735],"n60":[47.047,0.826],"n70":[47.872,0.771],"n80":[48.644,0.782],"n90":[49.425,0.736],"n100":[50.161,0.717]},"deep":{"mode90":[0.0,1.338],"mode120":[1.338,1.523],"mode180":[2.861,1.54],"brushMode":[4.402,2.278],"ready":[6.679,0.505],"start":[7.184,0.758],"continue":[7.941,0.555],"blue":[8.497,0.771],"red":[9.268,0.66],"pause":[9.928,0.674],"remain60":[10.601,1.234],"remain30":[11.835,1.23],"timeUp":[13.066,1.008],"land":[14.073,2.171],"enterPenalty":[16.245,1.283],"penaltyFinal":[17.528,1.209],"blueGoal":[18.736,1.487],"redGoal":[20.223,1.363],"blueDeduct":[21.586,1.41],"redDeduct":[22.996,1.141],"goal":[24.137,0.681],"deduct":[24.818,0.675],"current":[25.493,0.803],"currentBlue":[26.297,1.518],"ratio":[27.815,0.327],"ball":[28.142,0.604],"brushEnd":[28.746,2.083],"blueWin":[30.829,1.197],"redWin":[32.025,1.176],"tie":[33.202,0.557],"penaltyBallEnd":[33.758,1.108],"ordinal":[34.867,0.345],"test":[35.211,1.051],"scoreRatio":[36.262,0.657],"n0":[36.919,0.449],"n1":[37.367,0.282],"n2":[37.649,0.37],"n3":[38.019,0.471],"n4":[38.49,0.439],"n5":[38.929,0.435],"n6":[39.364,0.358],"n7":[39.722,0.425],"n8":[40.147,0.337],"n9":[40.484,0.504],"n10":[40.987,0.598],"n20":[41.585,0.666],"n30":[42.251,0.743],"n40":[42.994,0.672],"n50":[43.666,0.701],"n60":[44.366,0.694],"n70":[45.06,0.784],"n80":[45.844,0.735],"n90":[46.579,0.721],"n100":[47.3,0.536]}};
+  var selectedVoicePack = VOICE_PACKS[Math.floor(Math.random() * VOICE_PACKS.length)];
+  var voiceBufferPromise = null;
+  var voiceBuffer = null;
+  var voiceSources = [];
+  var voicePlayToken = 0;
+
+  function loadVoicePack() {
+    if (voiceBuffer) return Promise.resolve(voiceBuffer);
+    if (voiceBufferPromise) return voiceBufferPromise;
+    var pack = selectedVoicePack;
+    voiceBufferPromise = fetch(pack.file).then(function (r) {
+      if (!r.ok) throw new Error('voice fetch ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      var ctx = getAudioCtx();
+      return new Promise(function (resolve, reject) {
+        var done = ctx.decodeAudioData(buf, resolve, reject);
+        if (done && done.then) done.then(resolve, reject);
+      });
+    }).then(function (decoded) {
+      if (pack === selectedVoicePack) voiceBuffer = decoded;
+      return decoded;
+    }).catch(function () { voiceBufferPromise = null; return null; });
+    return voiceBufferPromise;
+  }
+  function stopVoiceClips() {
+    voicePlayToken += 1;
+    voiceSources.forEach(function (src) { try { src.stop(); } catch (e) {} });
+    voiceSources = [];
+    if (root.speechSynthesis) root.speechSynthesis.cancel();
+  }
+  function numberParts(n) {
+    n = Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
+    if (n <= 10 || n === 100) return ['n' + n];
+    var tens = Math.floor(n / 10) * 10, ones = n % 10;
+    if (n < 20) return ones ? ['n10', 'n' + ones] : ['n10'];
+    return ones ? ['n' + tens, 'n' + ones] : ['n' + tens];
+  }
+  function scoreParts() {
+    return ['currentBlue'].concat(numberParts(blueScore), ['ratio', 'red'], numberParts(redScore));
+  }
+  function resultParts() {
+    var head = blueScore > redScore ? 'blueWin' : (redScore > blueScore ? 'redWin' : 'tie');
+    return [head].concat(scoreParts());
+  }
+  /* parts: 片段 key 陣列；opts: {rateFactor, gapMs, fallbackText, onStart, onDone} */
+  function playClipSeq(parts, opts) {
+    opts = opts || {};
+    var token = ++voicePlayToken;
+    var manifest = VOICE_MANIFEST[selectedVoicePack.id] || {};
+    var segs = (parts || []).map(function (k) { return manifest[k]; }).filter(Boolean);
+    if (!segs.length) {
+      if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
+      if (opts.onStart) opts.onStart();
+      if (opts.onDone) opts.onDone();
+      return;
+    }
+    loadVoicePack().then(function (buffer) {
+      if (token !== voicePlayToken) return;
+      if (!buffer) {
+        if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
+        if (opts.onStart) opts.onStart();
+        if (opts.onDone) setTimeout(opts.onDone, 600);
+        return;
+      }
+      try {
+        var ctx = getAudioCtx();
+        var rate = (opts.rateFactor || 1.05) * voiceSettings.rate;
+        var when = ctx.currentTime + 0.03;
+        var sources = [];
+        segs.forEach(function (seg, i) {
+          var src = ctx.createBufferSource();
+          src.buffer = buffer;
+          src.playbackRate.value = rate;
+          var gain = ctx.createGain();
+          gain.gain.value = voiceSettings.voiceVolume;
+          src.connect(gain); gain.connect(ctx.destination);
+          src.start(when, seg[0], seg[1]);
+          sources.push(src);
+          when += seg[1] / rate + ((opts.gapMs == null ? 60 : opts.gapMs) / 1000);
+          if (i === segs.length - 1) {
+            src.onended = function () {
+              if (token === voicePlayToken && opts.onDone) opts.onDone();
+            };
+          }
+        });
+        voiceSources = sources;
+        if (opts.onStart) opts.onStart();
+      } catch (e) {
+        if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
+        if (opts.onStart) opts.onStart();
+        if (opts.onDone) setTimeout(opts.onDone, 600);
+      }
+    });
+  }
+  function speakParts(parts, freq, fallbackText) {
+    if (freq) playBeep(freq);
+    stopVoiceClips();
+    playClipSeq(parts, { fallbackText: fallbackText });
+  }
+  function rerollVoicePack() {
+    var others = VOICE_PACKS.filter(function (x) { return x !== selectedVoicePack; });
+    selectedVoicePack = others[Math.floor(Math.random() * others.length)];
+    voiceBuffer = null; voiceBufferPromise = null;
+    loadVoicePack();
+    return selectedVoicePack;
+  }
 
   function cleanName(value) {
     return String(value || '').replace(/\s+/g, ' ').trim().slice(0, 16);
@@ -573,15 +706,11 @@
     var chinese = voices.filter(function (voice) {
       return voiceLang(voice).indexOf('zh') === 0;
     });
+    // A：嚴格只挑台灣腔；挑不到就不用指定語音（lang=zh-TW 交給系統），不用大陸腔
     chineseVoice = chinese.find(function (voice) {
-      return /zh-tw|zh-hant/i.test(voice.lang) || /hanhan|hsiao|yating|台灣|臺灣/i.test(voice.name);
-    }) || chinese[0] || null;
-    var english = voices.filter(function (voice) {
-      return voiceLang(voice).indexOf('en') === 0;
-    });
-    englishVoice = english.find(function (voice) {
-      return voiceLang(voice).indexOf('en-us') === 0;
-    }) || english[0] || null;
+      return /zh-tw|zh-hant-tw/i.test(voice.lang) || /hanhan|hsiao|yating|台灣|臺灣|taiwan/i.test(voice.name);
+    }) || null;
+    englishVoice = null;
   }
 
   function playBeep(freq) {
@@ -593,7 +722,7 @@
       var gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq || 880, now);
-      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.setValueAtTime(0.22 * voiceSettings.voiceVolume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -602,17 +731,27 @@
     } catch (err) {}
   }
 
+  var FIXED_CLIPS = {
+    '一分半模式':'mode90','兩分鐘模式':'mode120','三分鐘模式':'mode180','刷球大賽，一分鐘':'brushMode',
+    '預備':'ready','開始':'start','繼續':'continue','藍方':'blue','紅方':'red','暫停':'pause',
+    '剩一分鐘':'remain60','剩三十秒':'remain30','時間到':'timeUp','進入點球':'enterPenalty',
+    '五':'n5','四':'n4','三':'n3','二':'n2','一':'n1','六':'n6','七':'n7','八':'n8','九':'n9','十':'n10'
+  };
   function speakText(text, freq, lang) {
+    if (FIXED_CLIPS[text]) { speakParts([FIXED_CLIPS[text]], freq, text); return; }
     if (freq) playBeep(freq);
+    stopVoiceClips();
+    speakDeviceText(text);
+  }
+  function speakDeviceText(text, rateFactor) {
     if (!root.speechSynthesis || !text) return;
     try {
       refreshVoices();
-      var english = lang === 'en';
       var utter = new SpeechSynthesisUtterance(text);
-      utter.lang = english ? 'en-US' : 'zh-TW';
-      utter.rate = english ? 1 : 1.15;
-      var voice = english ? englishVoice : chineseVoice;
-      if (voice) utter.voice = voice;
+      utter.lang = 'zh-TW';
+      utter.rate = (rateFactor || 1.05) * voiceSettings.rate;
+      utter.volume = voiceSettings.voiceVolume;
+      if (chineseVoice) utter.voice = chineseVoice;
       root.speechSynthesis.cancel();
       setTimeout(function () {
         root.speechSynthesis.resume();
@@ -622,6 +761,7 @@
   }
 
   function clearSpeakChain() {
+    stopVoiceClips();
     if (speakQueueTimer) {
       clearTimeout(speakQueueTimer);
       speakQueueTimer = null;
@@ -648,51 +788,32 @@
   }
 
   function speakSequential(parts, index) {
-    if (!parts || index >= parts.length) {
-      if (speakKeepAlive) {
-        clearInterval(speakKeepAlive);
-        speakKeepAlive = null;
-      }
-      return;
-    }
-    if (!root.speechSynthesis) return;
-    try {
-      refreshVoices();
-      root.speechSynthesis.cancel();
-      var utter = new SpeechSynthesisUtterance(parts[index]);
-      utter.lang = 'zh-TW';
-      utter.rate = 0.95;
-      if (chineseVoice) utter.voice = chineseVoice;
-      var done = false;
-      var fallbackMs = Math.max(2800, parts[index].length * 420);
-      function goNext() {
-        if (done) return;
-        done = true;
+    if (!parts || index >= parts.length) return;
+    var part = parts[index];
+    playClipSeq(part.clips, {
+      rateFactor: 0.95, gapMs: 70, fallbackText: part.text,
+      onDone: function () {
+        var chainToken = voicePlayToken;
         var t = setTimeout(function () {
-          speakSequential(parts, index + 1);
+          if (chainToken === voicePlayToken) speakSequential(parts, index + 1);
         }, 350);
         speakChainTimers.push(t);
       }
-      utter.onend = goNext;
-      utter.onerror = goNext;
-      speakChainTimers.push(setTimeout(goNext, fallbackMs));
-      startSpeakKeepAlive();
-      root.speechSynthesis.resume();
-      root.speechSynthesis.speak(utter);
-    } catch (err) {
-      speakSequential(parts, index + 1);
-    }
+    });
   }
 
-  function speakTimeUpThenLand(extraAfter) {
-    // 刷球與正規賽共用同一組分段，避免長句被手機截斷
-    var parts = [
-      '時間到',
-      '降落，降落，降落'
-    ];
-    if (extraAfter) parts.push(String(extraAfter));
+  function scoreSpeech() { return '藍方 ' + blueScore + ' 比 紅方 ' + redScore; }
+  function resultSpeech() {
+    if (blueScore > redScore) return '藍方獲勝，' + scoreSpeech();
+    if (redScore > blueScore) return '紅方獲勝，' + scoreSpeech();
+    return '平手，' + scoreSpeech();
+  }
+  function speakTimeUpThenLand(extraAfter, resultClips, resultText) {
+    var parts = [{ clips: ['timeUp'], text: '時間到' }];
+    if (resultClips) parts.push({ clips: resultClips, text: resultText || '' });
+    parts.push({ clips: ['land'], text: '降落，降落，降落' });
+    if (extraAfter) parts.push({ clips: ['enterPenalty'], text: extraAfter });
     clearSpeakChain();
-    if (root.speechSynthesis) root.speechSynthesis.cancel();
     playBeep(900);
     speakQueueTimer = setTimeout(function () {
       speakQueueTimer = null;
@@ -728,8 +849,8 @@
       lfo.connect(lfoGain);
       lfoGain.connect(osc1.frequency);
       lfoGain.connect(osc2.frequency);
-      var duration = loud ? 0.95 : 0.42;
-      var volume = loud ? 0.35 : 0.18;
+      var duration = (loud ? 0.95 : 0.42) * voiceSettings.whistleLength;
+      var volume = (loud ? 0.35 : 0.18) * voiceSettings.whistleVolume;
       masterGain.gain.setValueAtTime(0.001, now);
       masterGain.gain.linearRampToValueAtTime(volume, now + 0.03);
       masterGain.gain.setValueAtTime(volume, now + duration * 0.72);
@@ -779,7 +900,7 @@
         osc.type = i === 2 ? 'triangle' : 'sine';
         osc.frequency.setValueAtTime(notes[i], t0);
         gain.gain.setValueAtTime(0.001, t0);
-        gain.gain.linearRampToValueAtTime(0.28, t0 + 0.02);
+        gain.gain.linearRampToValueAtTime(0.28 * voiceSettings.voiceVolume, t0 + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -841,7 +962,7 @@
     syncMatchLengthButtons();
     renderTimerDisplay();
     updateTimerUIState();
-    speakText(meta.speak, 820);
+    speakParts([meta.clip], 820);
     requestForceOrientation();
   }
 
@@ -914,7 +1035,7 @@
     syncOrientGuide();
     renderTimerDisplay();
     updateTimerUIState();
-    speakText('刷球大賽，一分鐘', 880);
+    speakParts(['brushMode'], 880, '刷球大賽，一分鐘');
     if (screen.orientation && screen.orientation.unlock) {
       try { screen.orientation.unlock(); } catch (err) {}
     }
@@ -973,11 +1094,11 @@
       startWord: mode === 'brush'
         ? (resuming ? '繼續刷球' : '刷球開賽')
         : (resuming ? '繼續比賽' : '開賽'),
-      speakWord: resuming ? 'Resume' : 'Start',
+      speakWord: resuming ? 'continue' : 'start',
       phaseLabel: mode === 'brush'
         ? (resuming ? '刷球繼續' : '刷球準備')
         : (resuming ? '準備繼續' : '準備開賽'),
-      hint: '先念 Ready，再從 5 英文報數，結束後鳴哨',
+      hint: '先念預備，再從五倒數，結束後鳴哨',
       onDone: beginRunningTimer
     });
   }
@@ -985,12 +1106,12 @@
   function beginPenaltyCountdown() {
     if (mode !== 'penalty' || penaltyRunning || !penaltyShooter) return;
     var sideName = penaltyShooter === 'blue' ? '藍方點球' : '紅方點球';
-    var sideWord = penaltyShooter === 'blue' ? 'Blue' : 'Red';
+    var sideWord = penaltyShooter === 'blue' ? 'blue' : 'red';
     runCountdown5s({
       startWord: sideName,
       speakWord: sideWord,
       phaseLabel: '準備點球',
-      hint: '先念 Ready，再從 5 英文報數，結束後鳴哨',
+      hint: '先念預備，再從五倒數，結束後鳴哨',
       onDone: startPenaltyShot
     });
   }
@@ -1016,11 +1137,11 @@
     countdownSec = 5;
     var numberEl = document.getElementById('countdownNumber');
     numberEl.classList.add('is-phrase');
-    numberEl.textContent = 'Ready';
+    numberEl.textContent = '預備';
     document.getElementById('countdownPhaseLabel').textContent = options.phaseLabel;
     document.getElementById('countdownHint').textContent = options.hint;
     showCountdown(true);
-    speakText('Ready', 750, 'en');
+    speakParts(['ready'], 750, '預備');
     countdownArmTimer = setTimeout(function () {
       countdownArmTimer = null;
       beginSpokenCountdown(options, numberEl);
@@ -1030,13 +1151,13 @@
   function beginSpokenCountdown(options, numberEl) {
     numberEl.classList.remove('is-phrase');
     numberEl.textContent = '5';
-    speakText('five', 750, 'en');
+    speakParts(['n5'], 750, '五');
     countdownInterval = setInterval(function () {
       countdownSec -= 1;
       if (countdownSec > 0) {
         numberEl.classList.remove('is-phrase');
         numberEl.textContent = String(countdownSec);
-        speakText(COUNT_WORDS[countdownSec], 750 + (5 - countdownSec) * 75, 'en');
+        speakParts(['n' + countdownSec], 750 + (5 - countdownSec) * 75, COUNT_WORDS[countdownSec]);
         return;
       }
       clearInterval(countdownInterval);
@@ -1066,21 +1187,10 @@
         options.onDone();
       }, 450);
     }
-    var word = options.speakWord || options.startWord;
-    try {
-      refreshVoices();
-      var utter = new SpeechSynthesisUtterance(word);
-      utter.lang = 'en-US';
-      utter.rate = 1;
-      if (englishVoice) utter.voice = englishVoice;
-      utter.onstart = beginTogether;
-      root.speechSynthesis.cancel();
-      setTimeout(function () {
-        if (token !== countdownToken || !root.speechSynthesis) return;
-        root.speechSynthesis.resume();
-        root.speechSynthesis.speak(utter);
-      }, 40);
-    } catch (err) {}
+    var word = options.speakWord || 'start';
+    var wordText = { start: '開始', continue: '繼續', blue: '藍方', red: '紅方' }[word] || '開始';
+    stopVoiceClips();
+    playClipSeq([word], { fallbackText: wordText, onStart: beginTogether });
     countdownSpeakTimer = setTimeout(beginTogether, 900);
   }
 
@@ -1100,7 +1210,7 @@
       countdownSpeakTimer = null;
     }
     showCountdown(false);
-    if (root.speechSynthesis) root.speechSynthesis.cancel();
+    stopVoiceClips();
     if (wasCounting && mode === 'penalty' && !penaltyRunning) {
       penaltyShooter = null;
       updateTimerUIState();
@@ -1117,9 +1227,10 @@
       if (remainingSeconds <= 0) return;
       remainingSeconds -= 1;
       renderTimerDisplay();
-      if (remainingSeconds === 30) speakText('Thirty', 920, 'en');
+      if (remainingSeconds === 60 && MATCH_SECONDS > 60) speakParts(['remain60'], 920, '剩一分鐘');
+      if (remainingSeconds === 30) speakParts(['remain30'], 920, '剩三十秒');
       if (remainingSeconds > 0 && remainingSeconds <= 10) {
-        speakText(COUNT_WORDS[remainingSeconds], 820 + (10 - remainingSeconds) * 40, 'en');
+        speakParts(['n' + remainingSeconds], 820 + (10 - remainingSeconds) * 40, COUNT_WORDS[remainingSeconds]);
       }
       if (remainingSeconds === 0) {
         timerRunning = false;
@@ -1130,7 +1241,7 @@
         if (mode === 'brush') {
           recordBrushScore();
           updateTimerUIState();
-          speakTimeUpThenLand();
+          speakTimeUpThenLand(null, ['brushEnd'].concat(numberParts(blueScore), ['ball']), '刷球結束，總共 ' + blueScore + ' 球');
           return;
         }
         recordMatchScore('正規賽');
@@ -1145,7 +1256,7 @@
     updateTimerUIState();
     if (withAlert) {
       soundWhistle(false);
-      speakText('暫停', 700);
+      speakParts(['pause'], 700, '暫停');
     }
   }
 
@@ -1187,9 +1298,9 @@
     updateTimerUIState();
     if (fromClock === false) {
       clearSpeakChain();
-      speakText('進入點球');
+      speakParts(['enterPenalty'].concat(scoreParts()), null, '進入點球，目前' + scoreSpeech());
     } else {
-      speakTimeUpThenLand('進入點球');
+      speakTimeUpThenLand('進入點球', resultParts(), resultSpeech());
     }
   }
 
@@ -1220,6 +1331,7 @@
     soundWhistle(false);
     renderTimerDisplay();
     updateTimerUIState();
+    speakParts(['ordinal'].concat(numberParts(penaltyIndex), ['penaltyBallEnd'], scoreParts()), null, '第 ' + penaltyIndex + ' 球結束，目前' + scoreSpeech());
   }
 
   function finishPenalty() {
@@ -1232,6 +1344,7 @@
     penaltyRemaining = PENALTY_SECONDS;
     matchStarted = false;
     remainingSeconds = MATCH_SECONDS;
+    speakParts(['penaltyFinal'].concat(resultParts()), null, '點球結算，' + resultSpeech());
     roundNumber += 1;
     pressedSide = null;
     clearInterval(timerInterval);
@@ -1390,6 +1503,19 @@
     el.classList.remove('score-pop');
     void el.offsetWidth;
     el.classList.add('score-pop');
+    // C：進球/扣分報比分；最後10秒倒數中不打斷報數
+    var inFinalCountdown = timerRunning && mode !== 'penalty' && remainingSeconds > 0 && remainingSeconds <= 10;
+    if (!inFinalCountdown) {
+      var msg, parts;
+      if (mode === 'brush') {
+        msg = delta > 0 ? '進球，目前 ' + blueScore + ' 球' : '扣分，目前 ' + blueScore + ' 球';
+        parts = [delta > 0 ? 'goal' : 'deduct', 'current'].concat(numberParts(blueScore), ['ball']);
+      } else {
+        msg = (team === 'blue' ? '藍方' : '紅方') + (delta > 0 ? '進球，' : '扣分，') + scoreSpeech();
+        parts = [(team === 'blue' ? 'blue' : 'red') + (delta > 0 ? 'Goal' : 'Deduct')].concat(scoreParts());
+      }
+      setTimeout(function(){ speakParts(parts, null, msg); }, 380);
+    }
   }
 
   function resetMatch() {
@@ -1470,7 +1596,50 @@
     }
   });
 
+  function injectVoiceSettings() {
+    if (document.getElementById('voiceSettingsBtn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'voiceSettingsBtn'; btn.type = 'button'; btn.textContent = '🔊 語音';
+    btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9999;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,.85);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:700;font-size:13px';
+    var panel = document.createElement('div');
+    panel.id = 'voiceSettingsPanel';
+    panel.style.cssText = 'position:fixed;right:10px;bottom:56px;z-index:9999;width:250px;padding:12px;border-radius:14px;background:rgba(15,23,42,.95);color:#fff;border:1px solid rgba(255,255,255,.3);display:none;font-size:13px';
+    function row(label, key, min, max, step) {
+      return '<label style="display:block;margin:8px 0">' + label + ' <span id="vs-' + key + '-val"></span>' +
+        '<input id="vs-' + key + '" type="range" min="' + min + '" max="' + max + '" step="' + step + '" style="width:100%"></label>';
+    }
+    panel.innerHTML = '<div style="font-weight:900">語音設定</div><div id="vs-current" style="margin:6px 0;opacity:.9"></div>' +
+      row('語速','rate',0.7,1.4,0.05) + row('播報音量','voiceVolume',0,1,0.05) +
+      row('哨音音量','whistleVolume',0,1,0.05) + row('哨音長度','whistleLength',0.5,1.6,0.1) +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button id="vs-test" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">試聽</button>' +
+      '<button id="vs-reroll" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">換聲音</button>' +
+      '<button id="vs-reset" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">重設</button></div>';
+    document.body.appendChild(btn); document.body.appendChild(panel);
+    function sync() {
+      var cur = document.getElementById('vs-current');
+      if (cur) cur.textContent = '目前聲音：' + selectedVoicePack.label + '（每次開啟隨機）';
+      ['rate','voiceVolume','whistleVolume','whistleLength'].forEach(function(k){
+        var input = document.getElementById('vs-' + k);
+        var val = document.getElementById('vs-' + k + '-val');
+        if (input) input.value = voiceSettings[k];
+        if (val) val.textContent = Math.round(voiceSettings[k] * 100) + '%';
+      });
+    }
+    ['rate','voiceVolume','whistleVolume','whistleLength'].forEach(function(k){
+      panel.addEventListener('input', function(e){
+        if (e.target && e.target.id === 'vs-' + k) { voiceSettings[k] = Number(e.target.value); saveVoiceSettings(); sync(); }
+      });
+    });
+    btn.addEventListener('click', function(){ panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; sync(); });
+    document.getElementById('vs-test').addEventListener('click', function(){ getAudioCtx(); soundWhistle(false); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); }, 500); });
+    document.getElementById('vs-reroll').addEventListener('click', function(){ rerollVoicePack(); sync(); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽'); }, 300); });
+    document.getElementById('vs-reset').addEventListener('click', function(){ voiceSettings = { rate:1, voiceVolume:1, whistleVolume:1, whistleLength:1 }; saveVoiceSettings(); sync(); });
+    sync();
+  }
+
   function init() {
+    loadVoicePack();
+    injectVoiceSettings();
     loadScoreRecords();
     loadNames();
     loadAvatars();
@@ -1493,7 +1662,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=41').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=43').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
