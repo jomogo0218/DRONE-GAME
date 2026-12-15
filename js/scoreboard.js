@@ -1,4 +1,4 @@
-/* 2026-12-15 直式遮罩移除＋語音面板不重疊＋橫直式響應式＋明顯換聲音按鈕＋快取修補。語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
+/* 2026-12-15 語音整合上方功能面板＋橫直式面板整理＋快取修補。語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
 (function (root) {
   var blueScore = 0;
   var redScore = 0;
@@ -1608,8 +1608,11 @@
     style.textContent = [
       'html,body{height:100dvh!important;max-height:100dvh;overscroll-behavior:none}',
       '#orientGuideModal{display:none!important;visibility:hidden!important;pointer-events:none!important}',
-      '#voiceSettingsPanel{position:fixed!important;left:10px!important;right:10px!important;bottom:122px!important;width:auto!important;max-width:340px!important;margin-left:auto!important;max-height:min(68dvh,520px)!important;overflow-y:auto!important;background:#0f172a!important;z-index:10002!important;box-sizing:border-box!important}',
-      '#voiceChangeBtn,#voiceSettingsBtn{z-index:10001!important}',
+      '#voiceSettingsPanel{position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 118px)!important;left:50%!important;right:auto!important;transform:translateX(-50%);width:min(340px,calc(100vw - 20px))!important;max-height:min(62dvh,480px)!important;overflow-y:auto!important;background:rgba(15,23,42,.97)!important;z-index:10002!important;box-sizing:border-box!important;border-radius:18px!important;box-shadow:0 16px 44px rgba(0,0,0,.55)}',
+      '#topChrome header{border-radius:20px!important;width:min(560px,96vw)!important;margin:0 auto!important;padding:8px!important;box-sizing:border-box!important}',
+      '#topChrome header nav,#topChrome header .toolbar,#topChrome header>div{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:6px!important}',
+      '#voiceSettingsBtn{cursor:pointer}',
+      
       'main{min-height:0!important}',
       '.score-num{font-size:clamp(64px,18vmin,180px)!important;line-height:1!important}',
       '#mainTimer{font-size:clamp(34px,9vmin,64px)!important}',
@@ -1629,7 +1632,8 @@
       ' .score-num{font-size:clamp(56px,20vw,110px)!important}',
       ' #topChrome{top:4px!important}',
       ' #brandBar{display:none!important}',
-      ' #voiceChangeBtn{bottom:58px!important;font-size:15px!important;padding:11px 16px!important}',
+      ' #voiceSettingsPanel{top:calc(env(safe-area-inset-top,0px) + 132px)!important}',
+      ' #redCourt{padding-bottom:16px!important}',
       '}',
       /* 橫式矮螢幕：壓縮 HUD 與頂欄 */
       '@media (orientation:landscape) and (max-height:500px){',
@@ -1639,8 +1643,7 @@
       ' .score-num{font-size:clamp(48px,24vh,120px)!important}',
       ' #brandBar{display:none!important}',
       ' #topChrome{top:2px!important}',
-      ' #voiceChangeBtn{bottom:54px!important;font-size:14px!important;padding:9px 14px!important}',
-      ' #voiceSettingsBtn{font-size:13px!important;padding:8px 12px!important}',
+      ' #voiceSettingsPanel{top:calc(env(safe-area-inset-top,0px) + 92px)!important;max-height:calc(100dvh - 104px)!important}',
       '}',
       '@media (max-width:420px){#topChrome header button,#topChrome header a{padding:4px 8px!important;font-size:11px!important}}'
     ].join('\n');
@@ -1651,30 +1654,33 @@
 
   function injectVoiceSettings() {
     if (document.getElementById('voiceSettingsBtn')) return;
+    var header = document.querySelector('#topChrome header') || document.querySelector('#topChrome') || document.body;
     var btn = document.createElement('button');
-    btn.id = 'voiceSettingsBtn'; btn.type = 'button'; btn.textContent = '🔊 語音設定';
-    btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9999;padding:10px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#fff;border:2px solid rgba(255,255,255,.5);font-weight:900;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.45)';
-    var changeBtn = document.createElement('button');
-    changeBtn.id = 'voiceChangeBtn'; changeBtn.type = 'button';
-    changeBtn.style.cssText = 'position:fixed;right:10px;bottom:62px;z-index:9999;padding:12px 18px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#111827;border:2px solid #fde68a;font-weight:900;font-size:16px;box-shadow:0 6px 20px rgba(249,115,22,.55);cursor:pointer';
-    function syncChangeBtn() { changeBtn.textContent = '🔀 換聲音：' + selectedVoicePack.label; }
-    syncChangeBtn();
-    changeBtn.addEventListener('click', function(){ unlockAudio(); rerollVoicePack(); syncChangeBtn(); sync(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
+    btn.id = 'voiceSettingsBtn'; btn.type = 'button';
+    btn.setAttribute('aria-label', '語音設定與換聲音');
+    function syncBtn() { btn.textContent = '語音・' + selectedVoicePack.label; }
+    syncBtn();
+    // 沿用上方功能面板按鈕樣式，不另做浮動大按鈕
+    var sample = header.querySelector('button,a');
+    if (sample && sample.className) btn.className = sample.className;
+    btn.style.cssText = 'cursor:pointer;white-space:nowrap';
     var panel = document.createElement('div');
     panel.id = 'voiceSettingsPanel';
-    panel.style.cssText = 'position:fixed;left:10px;right:10px;bottom:122px;z-index:10002;width:auto;max-width:340px;margin-left:auto;max-height:min(68dvh,520px);overflow-y:auto;padding:14px;border-radius:14px;background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,.35);display:none;font-size:13px;box-shadow:0 12px 40px rgba(0,0,0,.65);box-sizing:border-box';
+    panel.style.cssText = 'display:none;padding:14px;color:#fff;border:1px solid rgba(255,255,255,.28);font-size:13px';
     function row(label, key, min, max, step) {
       return '<label style="display:block;margin:8px 0">' + label + ' <span id="vs-' + key + '-val"></span>' +
         '<input id="vs-' + key + '" type="range" min="' + min + '" max="' + max + '" step="' + step + '" style="width:100%"></label>';
     }
-    panel.innerHTML = '<div style="font-weight:900">語音設定</div><div id="vs-current" style="margin:6px 0;opacity:.9"></div>' +
+    panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><strong>語音</strong><button id="vs-close" type="button" style="padding:4px 10px;border-radius:999px;font-weight:800">關閉</button></div><div id="vs-current" style="margin:6px 0;opacity:.9"></div>' +
       row('語速','rate',0.7,1.4,0.05) + row('播報音量','voiceVolume',0,1,0.05) +
       row('哨音音量','whistleVolume',0,1,0.05) + row('哨音長度','whistleLength',0.5,1.6,0.1) +
-      '<div style="display:flex;gap:8px;margin-top:10px"><button id="vs-test" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">試聽</button>' +
-      '<button id="vs-reroll" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">換聲音</button>' +
-      '<button id="vs-reset" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">重設</button></div>';
-    document.body.appendChild(changeBtn); document.body.appendChild(btn); document.body.appendChild(panel);
+      '<div style="display:flex;gap:8px;margin-top:10px"><button id="vs-reroll" type="button" style="flex:1.4;padding:8px;border-radius:10px;font-weight:900">換聲音試聽</button>' +
+      '<button id="vs-test" type="button" style="flex:1;padding:8px;border-radius:10px;font-weight:800">試聽</button>' +
+      '<button id="vs-reset" type="button" style="flex:1;padding:8px;border-radius:10px;font-weight:800">重設</button></div>';
+    header.appendChild(btn);
+    document.body.appendChild(panel);
     function sync() {
+      syncBtn();
       var cur = document.getElementById('vs-current');
       if (cur) cur.textContent = '目前聲音：' + selectedVoicePack.label + '（每次開啟隨機）';
       ['rate','voiceVolume','whistleVolume','whistleLength'].forEach(function(k){
@@ -1684,15 +1690,14 @@
         if (val) val.textContent = Math.round(voiceSettings[k] * 100) + '%';
       });
     }
-    ['rate','voiceVolume','whistleVolume','whistleLength'].forEach(function(k){
-      panel.addEventListener('input', function(e){
-        if (e.target && e.target.id === 'vs-' + k) { voiceSettings[k] = Number(e.target.value); saveVoiceSettings(); sync(); }
-      });
+    panel.addEventListener('input', function(e){
+      var k = e.target && e.target.id ? e.target.id.replace('vs-','') : '';
+      if (['rate','voiceVolume','whistleVolume','whistleLength'].indexOf(k) >= 0) { voiceSettings[k] = Number(e.target.value); saveVoiceSettings(); sync(); }
     });
     btn.addEventListener('click', function(){ panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; sync(); });
     document.getElementById('vs-close').addEventListener('click', function(){ panel.style.display = 'none'; });
     document.getElementById('vs-test').addEventListener('click', function(){ unlockAudio(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
-    document.getElementById('vs-reroll').addEventListener('click', function(){ unlockAudio(); rerollVoicePack(); syncChangeBtn(); sync(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
+    document.getElementById('vs-reroll').addEventListener('click', function(){ unlockAudio(); rerollVoicePack(); sync(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
     document.getElementById('vs-reset').addEventListener('click', function(){ voiceSettings = { rate:1, voiceVolume:1, whistleVolume:1, whistleLength:1 }; saveVoiceSettings(); sync(); });
     sync();
   }
@@ -1704,7 +1709,7 @@
       var reloadedForSW = false;
       root.navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (reloadedForSW) return; reloadedForSW = true;
-        try { if (!root.sessionStorage.getItem('chsh-sw-reloaded-v46')) { root.sessionStorage.setItem('chsh-sw-reloaded-v46','1'); root.location.reload(); } } catch (e) {}
+        try { if (!root.sessionStorage.getItem('chsh-sw-reloaded-v47')) { root.sessionStorage.setItem('chsh-sw-reloaded-v47','1'); root.location.reload(); } } catch (e) {}
       });
     }
     injectResponsiveLayout();
