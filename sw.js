@@ -1,6 +1,6 @@
 /* 修復版 Service Worker：只快取同源檔案，跨來源（大頭貼/GAS）不快取。 */
-var CACHE = 'drone-score-v34-secure';
-var APP_FILES = ['./', './index.html', './rank.html', './css/scoreboard.css', './css/rank.css',
+var CACHE = 'drone-score-v35-secure';
+var APP_FILES = ['./', './index.html', './rank.html','./css/app.css','./js/scoreboard.js', './css/scoreboard.css', './css/rank.css',
   './js/security.js', './js/roster.js', './js/scoreboard.js', './js/rank.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 

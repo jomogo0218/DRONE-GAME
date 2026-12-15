@@ -1,227 +1,70 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>嘉華中學 CHSH DRONE TEAM 計分器</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="theme-color" content="#0e1218">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="CHSH計分">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <link rel="stylesheet" href="./css/scoreboard.css">
-</head>
-<body class="theme-stadium score-locked w-screen h-screen flex flex-col overflow-hidden">
-
-  <div id="orientGuideModal" class="fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-xl flex-col items-center justify-center p-6 text-center text-white">
-    <div class="max-w-xs w-full flex flex-col items-center">
-      <div id="orientGuideIcon" class="w-20 h-28 border-4 border-sky-400 rounded-2xl flex items-center justify-center relative mb-6 shadow-[0_0_30px_rgba(56,189,248,0.4)] phone-rotate-icon">
-        <span class="w-2 h-2 rounded-full bg-sky-400/80 absolute top-2"></span>
-        <span class="text-2xl font-black text-sky-300">↻</span>
-        <span class="w-6 h-1 rounded-full bg-sky-400/80 absolute bottom-2"></span>
-      </div>
-      <div id="orientGuideBadge" class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-hud font-bold border border-sky-400/40 uppercase tracking-widest mb-2">
-        請轉成橫向
-      </div>
-      <h2 id="orientGuideTitle" class="text-2xl font-black text-white mb-2 tracking-wide">請將手機轉為橫向螢幕</h2>
-      <p id="orientGuideText" class="text-sm text-slate-300 leading-relaxed mb-6">
-        計分板是左藍右紅。請把手機轉橫，或打開自動旋轉。
-      </p>
-      <button id="orientGuideAction" onclick="requestForceOrientation()" class="w-full py-3 px-6 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 active:scale-95 text-white font-black text-base shadow-lg border border-sky-300/40 transition flex items-center justify-center gap-2">
-        <span>⛶</span>
-        <span id="orientGuideActionLabel">鎖定橫向全螢幕</span>
-      </button>
-    </div>
-  </div>
-
-  <main class="relative flex-1 w-full h-full flex flex-row overflow-hidden">
-    <section id="blueCourt" onpointerdown="claimScoreSide(event, 'blue')" onclick="handleCourtClick(event, 'blue')" class="pitch-zone-blue relative flex-1 h-full flex flex-col justify-between p-4 sm:p-6 overflow-hidden">
-      <div class="relative z-10 flex items-center justify-between">
-        <div class="flex flex-col items-start gap-0">
-          <span id="blueTeamLabel" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-sky-400/40 text-sky-200 text-xs font-hud font-bold tracking-wider pointer-events-none">
-            <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
-            藍邊
-          </span>
-          <div class="player-id-row">
-            <label class="avatar-pick" id="blueAvatarPick" title="選擇大頭貼" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-              <img id="blueAvatarPreview" alt="">
-              <span class="avatar-fallback">照片</span>
-              <input id="blueAvatarInput" type="file" accept="image/*" />
-            </label>
-            <input id="blueNameInput" class="player-name-input" maxlength="16" placeholder="藍隊姓名（選填）" autocomplete="off" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" />
-            <select id="blueNameSelect" class="player-name-select" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-              <option value="">① 選擇選手姓名</option>
-            </select>
-            <select id="brushTypeSelect" class="player-name-select" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-              <option value="">② 選擇有刷或無刷</option>
-              <option value="無刷">無刷</option>
-              <option value="有刷">有刷</option>
-            </select>
-          </div>
-          <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-sky-100/90 pointer-events-none" data-team="blue">開始比賽後才能得分</div>
-        </div>
-      </div>
-      <div class="score-block score-block-blue relative z-10 my-auto pointer-events-none">
-        <div id="blueScore" class="score-num font-score font-bold text-white blue-glow">0</div>
-      </div>
-      <div class="relative z-20 flex items-center justify-center gap-3 w-full max-w-xs mx-auto mb-1">
-        <button id="bluePlusBtn" onclick="event.stopPropagation(); changeScore('blue', 1)" data-team="blue" disabled class="score-btn flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 active:scale-95 text-white font-black text-xl sm:text-2xl shadow-lg border border-sky-200/50 flex items-center justify-center gap-1.5">
-          <span>+1</span>
-          <span class="text-xs px-2 py-0.5 rounded-md bg-black/30 tracking-wider">進球</span>
-        </button>
-        <button id="blueMinusBtn" onclick="event.stopPropagation(); changeScore('blue', -1)" data-team="blue" disabled class="score-btn w-14 sm:w-16 py-3 rounded-2xl bg-black/45 active:scale-95 text-sky-200 text-xl sm:text-2xl font-black border border-sky-400/40">-1</button>
-      </div>
-    </section>
-
-    <section id="redCourt" onpointerdown="claimScoreSide(event, 'red')" onclick="handleCourtClick(event, 'red')" class="pitch-zone-red relative flex-1 h-full flex flex-col justify-between p-4 sm:p-6 overflow-hidden">
-      <div class="relative z-10 flex items-center justify-between">
-        <div class="flex flex-col items-end gap-0 ml-auto">
-          <span id="redTeamLabel" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-rose-400/40 text-rose-200 text-xs font-hud font-bold tracking-wider pointer-events-none">
-            紅邊
-            <span class="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
-          </span>
-          <div class="player-id-row">
-            <input id="redNameInput" class="player-name-input" maxlength="16" placeholder="紅隊姓名（選填）" autocomplete="off" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" />
-            <label class="avatar-pick" id="redAvatarPick" title="選擇大頭貼" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-              <img id="redAvatarPreview" alt="">
-              <span class="avatar-fallback">照片</span>
-              <input id="redAvatarInput" type="file" accept="image/*" />
-            </label>
-          </div>
-          <div class="score-hint text-[11px] sm:text-xs font-bold tracking-widest text-rose-100/90 pointer-events-none" data-team="red">開始比賽後才能得分</div>
-        </div>
-      </div>
-      <div class="score-block score-block-red relative z-10 my-auto pointer-events-none">
-        <div id="redScore" class="score-num font-score font-bold text-white red-glow">0</div>
-      </div>
-      <div class="relative z-20 flex items-center justify-center gap-3 w-full max-w-xs mx-auto mb-1">
-        <button onclick="event.stopPropagation(); changeScore('red', -1)" data-team="red" disabled class="score-btn w-14 sm:w-16 py-3 rounded-2xl bg-black/45 active:scale-95 text-rose-200 text-xl sm:text-2xl font-black border border-rose-400/40">-1</button>
-        <button onclick="event.stopPropagation(); changeScore('red', 1)" data-team="red" disabled class="score-btn flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-500 active:scale-95 text-white font-black text-xl sm:text-2xl shadow-lg border border-rose-200/50 flex items-center justify-center gap-1.5">
-          <span class="text-xs px-2 py-0.5 rounded-md bg-black/30 tracking-wider">進球</span>
-          <span>+1</span>
-        </button>
-      </div>
-    </section>
-
-    <div id="centerHud" class="absolute inset-0 pointer-events-none flex items-center justify-center z-30">
-      <div class="court-divider absolute w-1 sm:w-1.5 h-full"></div>
-      <div class="pointer-events-auto hud-island relative w-[240px] sm:w-[280px] rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center">
-        <div class="hud-status-row flex items-center justify-center gap-2 mb-1 w-full">
-          <div class="flex items-center justify-center gap-2">
-            <span id="liveStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-            <span id="liveStatusText" class="text-[10px] sm:text-[11px] font-hud font-bold tracking-widest uppercase opacity-80">準備中</span>
-          </div>
-          <div id="brushStatusHint" class="brush-status-hint"></div>
-        </div>
-        <div class="hud-timer-row my-1 flex flex-col items-center">
-          <div id="mainTimer" class="font-hud text-5xl sm:text-6xl font-black tracking-tight leading-none">03:00</div>
-          <div id="penaltyMeta" class="hidden mt-2 text-[11px] sm:text-xs font-black tracking-widest">第 1 球 · 藍方</div>
-          <div id="timerProgressTrack" class="w-40 sm:w-48 h-1.5 bg-black/15 rounded-full mt-2 overflow-hidden">
-            <div id="timerProgressFill" class="h-full bg-gradient-to-r from-sky-400 via-indigo-500 to-rose-500 rounded-full w-full"></div>
-          </div>
-        </div>
-        <div class="hud-action-row w-full mt-3">
-          <div id="penaltyPick" class="hidden w-full grid grid-cols-2 gap-2">
-            <button onclick="choosePenaltySide('blue')" class="py-2.5 rounded-xl bg-sky-600 active:scale-95 text-white font-black text-sm border border-sky-200/40">藍方</button>
-            <button onclick="choosePenaltySide('red')" class="py-2.5 rounded-xl bg-rose-600 active:scale-95 text-white font-black text-sm border border-rose-200/40">紅方</button>
-          </div>
-          <button id="timerToggleBtn" onclick="toggleTimerWithProtocol()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 active:scale-95 text-white font-hud font-bold text-xs sm:text-sm tracking-wider shadow-md border border-white/20 flex items-center justify-center gap-2">
-            <span id="timerBtnIcon">▶</span>
-            <span id="timerBtnLabel">開始比賽</span>
-          </button>
-          <button id="endPenaltyBtn" onclick="finishPenalty()" class="hidden w-full mt-2 py-2 px-4 rounded-xl bg-slate-900/80 active:scale-95 text-white font-bold text-xs tracking-wider border border-white/20">結束點球</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="topChrome" class="absolute top-2 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5">
-      <div id="brandBar" class="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/25 shadow-lg flex items-center gap-2 text-white">
-        <span id="brandSchool" class="text-[11px] sm:text-xs font-black tracking-wide">嘉華中學</span>
-        <span class="brand-sep w-px h-3 bg-white/35"></span>
-        <span id="brandTeam" class="font-hud text-[10px] sm:text-[11px] font-bold tracking-[0.16em] text-sky-200">CHSH DRONE TEAM</span>
-      </div>
-      <header class="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20 shadow-lg flex-wrap justify-center max-w-[96vw]">
-        <button onclick="soundWhistle(true)" class="px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-sky-300 font-bold">鳴哨</button>
-        <button id="len90Btn" onclick="setMatchLength(90)" class="length-btn px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-100 font-bold border border-white/15">1.5分</button>
-        <button id="len120Btn" onclick="setMatchLength(120)" class="length-btn px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-100 font-bold border border-white/15">2分</button>
-        <button id="len180Btn" onclick="setMatchLength(180)" class="length-btn px-2.5 py-1 rounded-full bg-sky-400 active:scale-95 text-xs text-slate-950 font-black border border-sky-100/70">3分</button>
-        <button id="brushModeBtn" onclick="toggleBrushMode()" class="px-2.5 py-1 rounded-full bg-emerald-500/30 active:scale-95 text-xs text-emerald-100 font-bold border border-emerald-300/35">刷球</button>
-        <button id="penaltyJumpBtn" onclick="jumpToPenalty()" class="px-2.5 py-1 rounded-full bg-amber-500/30 active:scale-95 text-xs text-amber-100 font-bold border border-amber-300/30">點球</button>
-        <button onclick="openRecordModal()" class="px-2.5 py-1 rounded-full bg-violet-500/30 active:scale-95 text-xs text-violet-100 font-bold border border-violet-300/30">紀錄</button>
-        <a href="./rank.html" class="px-2.5 py-1 rounded-full bg-amber-400 active:scale-95 text-xs text-slate-950 font-black border border-amber-100/70">排行榜</a>
-        <button onclick="resetMatch()" class="px-2.5 py-1 rounded-full bg-white/10 active:scale-95 text-xs text-slate-200 font-bold">重置</button>
-        <button id="orientLockBtn" onclick="requestForceOrientation()" class="px-2.5 py-1 rounded-full bg-sky-500/30 active:scale-95 text-xs text-sky-100 font-bold border border-sky-400/30">⛶ 橫向</button>
-      </header>
-    </div>
-  </main>
-
-  <div id="recordModal" class="fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-md flex-col items-center justify-center p-4 text-white">
-    <div class="w-full max-w-md rounded-3xl border border-white/15 bg-slate-900/95 shadow-2xl p-4 sm:p-5">
-      <div class="flex items-center justify-between gap-3 mb-3">
-        <div>
-          <div class="text-[11px] font-hud font-bold tracking-widest text-violet-300">SCORE LOG</div>
-          <h2 class="text-lg font-black tracking-wide">分數紀錄</h2>
-        </div>
-        <button onclick="closeRecordModal()" class="px-3 py-1.5 rounded-full bg-white/10 active:scale-95 text-xs font-bold border border-white/15">關閉</button>
-      </div>
-      <div class="mb-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-xs font-black text-violet-200">Google 試算表資料庫</div>
-          <span id="gasStatusText" class="text-[10px] font-bold text-slate-300">尚未連線</span>
-        </div>
-        <input id="gasUrlInput" placeholder="貼上 Apps Script 網頁應用程式網址" autocomplete="off" />
-        <div class="mt-2 flex gap-2">
-          <button onclick="saveGasUrl()" class="flex-1 py-2 rounded-xl bg-violet-500/20 active:scale-95 text-violet-100 text-xs font-bold border border-violet-300/30">儲存網址</button>
-          <button onclick="syncFromGas(true)" class="flex-1 py-2 rounded-xl bg-white/10 active:scale-95 text-slate-100 text-xs font-bold border border-white/15">立即同步</button>
-        </div>
-      </div>
-      <a href="./rank.html" class="mb-3 flex items-center justify-center py-2.5 rounded-2xl bg-amber-400 active:scale-95 text-slate-950 text-sm font-black">打開官方排行榜</a>
-      <div class="record-scroll grid grid-cols-1 gap-3">
-        <section class="rounded-2xl border border-sky-400/20 bg-sky-500/5 p-3">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-black text-sky-200">場次分數紀錄</h3>
-            <span id="matchRecordCount" class="text-[10px] font-bold text-sky-300/80">0 筆</span>
-          </div>
-          <div id="matchRecordList" class="record-list"></div>
-        </section>
-        <section class="rounded-2xl border border-emerald-400/20 bg-emerald-500/5 p-3">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-black text-emerald-200">刷分 無刷</h3>
-            <span id="brushNoneRecordCount" class="text-[10px] font-bold text-emerald-300/80">0 筆</span>
-          </div>
-          <div id="brushNoneRecordList" class="record-list"></div>
-        </section>
-        <section class="rounded-2xl border border-teal-400/20 bg-teal-500/5 p-3">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-black text-teal-200">刷分 有刷</h3>
-            <span id="brushYesRecordCount" class="text-[10px] font-bold text-teal-300/80">0 筆</span>
-          </div>
-          <div id="brushYesRecordList" class="record-list"></div>
-        </section>
-      </div>
-      <div class="mt-3 flex gap-2">
-        <button onclick="clearScoreRecords('match')" class="flex-1 py-2 rounded-xl bg-sky-500/15 active:scale-95 text-sky-100 text-xs font-bold border border-sky-400/25">清除本機場次</button>
-        <button onclick="clearScoreRecords('brush')" class="flex-1 py-2 rounded-xl bg-emerald-500/15 active:scale-95 text-emerald-100 text-xs font-bold border border-emerald-400/25">清除本機刷球</button>
-      </div>
-      <div class="record-clear-note">清除僅移除此裝置本機暫存，不會影響 Google 試算表雲端資料。</div>
-    </div>
-  </div>
-
-  <div id="countdownModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex-col items-center justify-center p-6 text-center">
-    <div class="max-w-xs w-full flex flex-col items-center">
-      <div class="text-[11px] font-black tracking-wide text-white/90 mb-2">嘉華中學 · CHSH DRONE TEAM</div>
-      <div id="countdownPhaseLabel" class="px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-hud font-bold border border-amber-400/50 tracking-widest mb-3">準備開賽</div>
-      <h2 class="text-xl font-black text-white tracking-wide">各就各位</h2>
-      <div id="countdownNumber" class="font-hud text-9xl font-black text-amber-400 my-4 drop-shadow-[0_0_35px_rgba(251,191,36,0.9)]">5</div>
-      <p id="countdownHint" class="text-xs text-slate-300/80 mb-6">先念 Ready，再從 5 英文報數，結束後鳴哨</p>
-      <button onclick="cancelCountdown()" class="py-2.5 px-6 rounded-xl bg-slate-800 active:scale-95 text-slate-200 text-xs font-bold border border-slate-600/70">取消倒數</button>
-    </div>
-  </div>
-
-  <script src="./js/roster.js"></script>
-  <script src="./js/scoreboard.js"></script>
-</body>
-</html>
+<html lang="zh-Hant-TW"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://lh3.googleusercontent.com; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>嘉華中學 CHSH DRONE TEAM｜無人機足球計分器</title>
+<meta name="description" content="嘉華中學無人機足球計分器：藍紅對抗、60 秒刷分賽、點球模式。">
+<link rel="stylesheet" href="css/app.css"><link rel="manifest" href="manifest.webmanifest">
+</head><body><main class="wrap">
+<div class="top"><div class="brand">嘉華中學 CHSH DRONE TEAM</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="live"><span class="dot"></span><span id="syncStatus">計分器就緒</span></span>
+<a class="btn btn-ghost" href="./rank.html">排行榜</a>
+<button class="btn btn-ghost" id="fullscreenBtn" type="button">橫向全螢幕</button></div></div>
+<section class="hero"><div class="eyebrow">DRONE SOCCER</div>
+<h1>無人機足球<span class="gold">計分器</span></h1>
+<p class="sub">藍邊對紅邊・刷分挑戰・點球決勝</p></section>
+<nav class="modebar" aria-label="模式">
+<button class="mode is-active" data-mode="match" type="button">對抗賽</button>
+<button class="mode" data-mode="brush" type="button">刷分賽 60 秒</button>
+<button class="mode" data-mode="penalty" type="button">點球</button></nav>
+<div class="clock" id="clock">03:00</div><div class="status" id="statusText">準備中</div>
+<section id="matchPanel">
+<div class="durations" id="durations">
+<button class="dur" data-sec="90" type="button">1.5 分鐘</button>
+<button class="dur" data-sec="120" type="button">2 分鐘</button>
+<button class="dur is-active" data-sec="180" type="button">3 分鐘</button></div>
+<div class="teams" style="margin-top:16px">
+<article class="team blue"><h2>藍邊 BLUE</h2><img class="avatar-img" id="blueAvatar" alt="">
+<div class="score-big" id="blueScore">0</div>
+<label>選手姓名<input id="blueName" list="rosterList" maxlength="16" placeholder="選填姓名"></label>
+<label style="display:block;margin-top:8px">大頭貼<input id="blueFile" type="file" accept="image/jpeg,image/png"></label>
+<button class="btn btn-blue goal" id="blueGoal" type="button">進球 +1</button>
+<button class="btn btn-ghost minus" id="blueMinus" type="button">修正 -1</button></article>
+<div class="vs">VS</div>
+<article class="team red"><h2>紅邊 RED</h2><img class="avatar-img" id="redAvatar" alt="">
+<div class="score-big" id="redScore">0</div>
+<label>選手姓名<input id="redName" list="rosterList" maxlength="16" placeholder="選填姓名"></label>
+<label style="display:block;margin-top:8px">大頭貼<input id="redFile" type="file" accept="image/jpeg,image/png"></label>
+<button class="btn btn-red goal" id="redGoal" type="button">進球 +1</button>
+<button class="btn btn-ghost minus" id="redMinus" type="button">修正 -1</button></article>
+</div></section>
+<section id="brushPanel" class="panel hidden"><div class="grid2">
+<label>選手<select id="brushName"><option value="">先輸入老師密碼載入名單</option></select></label>
+<label>馬達組別<select id="brushType"><option>無刷</option><option>有刷</option></select></label></div>
+<div class="score-big" style="text-align:center" id="brushScore">0</div>
+<div class="controls"><button class="btn btn-blue goal" style="max-width:420px" id="brushGoal" type="button">進球 +1</button>
+<button class="btn btn-ghost" id="brushMinus" type="button">修正 -1</button></div></section>
+<section id="penaltyPanel" class="panel hidden"><div class="grid2">
+<label>邊<select id="penaltySide"><option>藍邊</option><option>紅邊</option></select></label>
+<label>第幾球<input id="penaltyBall" type="number" min="1" max="99" value="1"></label></div>
+<p class="sub" style="text-align:center">每球 10 秒，時間到自動鳴哨。</p></section>
+<div class="controls">
+<button class="btn btn-main" id="startBtn" type="button">▶ 開始</button>
+<button class="btn btn-ghost" id="pauseBtn" type="button">暫停</button>
+<button class="btn btn-ghost" id="whistleBtn" type="button">鳴哨</button>
+<button class="btn btn-ghost" id="nextBtn" type="button">下一回合</button>
+<button class="btn btn-ghost" id="resetBtn" type="button">重置</button>
+<button class="btn btn-blue" id="saveBtn" type="button">儲存成績</button></div>
+<section class="panel"><h2 style="margin-top:0">紀錄與老師設定</h2>
+<div class="grid3">
+<label>老師密碼（寫入成績用）<input id="teacherTokenInput" type="password" autocomplete="off" placeholder="至少 12 字元"></label>
+<label>GAS 網址<input id="gasUrlInput" placeholder="script.google.com/macros/s/.../exec"></label>
+<div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn btn-blue" id="loadRosterBtn" type="button">載入名單</button>
+<button class="btn btn-ghost" id="clearLocalBtn" type="button">清除全部本機資料</button></div></div>
+<p class="sub">未輸入老師密碼只能計分，不能寫入試算表。密碼只存在這個分頁，關閉就消失。</p>
+<div class="records" id="records"></div></section>
+<p class="foot">嘉華中學足球無人機俱樂部・成績寫入 Google 試算表，排行榜只顯示刷分賽無刷／有刷。</p>
+<datalist id="rosterList"></datalist></main>
+<script src="js/security.js"></script><script src="js/roster.js"></script><script src="js/scoreboard.js"></script>
+</body></html>
