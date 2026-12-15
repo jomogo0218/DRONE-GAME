@@ -5,8 +5,8 @@
   var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyj4TyGJjRhlu5U1bTZ_vFF86C80HotK8_3IH5C6LHHPNw6J-chC3sHizVHcvJH6Nsw_Q/exec';
   // 排行榜只保留刷分賽：無刷／有刷，不再顯示 1.5／2／3 分鐘場次分類。
   var boards = {
-    'brush-none': { title: '刷分賽無刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['無刷']; } },
-    'brush-yes': { title: '刷分賽有刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['有刷']; } }
+    'brush-none': { title: '無刷', label: '刷分賽無刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['無刷']; } },
+    'brush-yes': { title: '有刷', label: '刷分賽有刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['有刷']; } }
   };
   var current = 'brush-none', data = null, avatars = {};
   var S = window.DroneSecurity;
@@ -58,23 +58,32 @@
   }
   function render() {
     var list = rows();
-    document.getElementById('boardTitle').textContent = (boards[current] || boards['brush-none']).title;
-    document.getElementById('boardCount').textContent = list.length + ' 名選手／隊伍';
+    var board = boards[current] || boards['brush-none'];
+    document.title = 'CHSH DRONE TEAM｜' + board.label;
+    document.getElementById('boardTitle').innerHTML =
+      '刷分賽<span class="gold">' + board.title + '</span>排行榜';
+    document.getElementById('boardCount').textContent = list.length + ' 名選手';
+    document.getElementById('boardBest').textContent =
+      list.length ? '最高分 ' + list[0].score + ' 球' : '最高分 —';
     document.getElementById('updatedAt').textContent = '畫面更新 ' + fmt(Date.now());
     document.getElementById('podium').innerHTML = podium(list[1], 2) + podium(list[0], 1) + podium(list[2], 3);
-    var body = document.getElementById('rankBody');
+    var box = document.getElementById('rankList');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="5" class="empty">這個項目還沒有可排名的成績。</td></tr>';
-      return;
+      box.innerHTML = '<div class="empty">這個組別還沒有成績，<br>第一個上場的人就是第一名。</div>';
+    } else {
+      var best = Math.max(1, list[0].score);
+      box.innerHTML = list.map(function (r) {
+        var klass = r.rank <= 3 ? ' top-' + r.rank : '';
+        var gap = r.rank === 1 ? '目前領先' : '距第一名 ' + Math.max(0, list[0].score - r.score) + ' 球';
+        return '<div class="row"><div><span class="rank-pill' + klass + '">' + r.rank + '</span></div>' +
+          '<div><span class="name-cell">' + avatarHtml(r.name, 'avatar-sm') +
+          '<span><span class="name">' + S.escapeHtml(r.name) + '</span>' +
+          '<span class="meta">　' + gap + ' · ' + fmt(r.at) + '</span></span></span>' +
+          '<div class="bar"><i style="width:' + Math.round(r.score / best * 100) + '%"></i></div></div>' +
+          '<div class="score">' + r.score + '<small>最高進球</small></div></div>';
+      }).join('');
     }
-    body.innerHTML = list.map(function (r) {
-      var klass = r.rank <= 3 ? ' top-' + r.rank : '';
-      return '<tr><td><span class="rank-pill' + klass + '">' + r.rank + '</span></td>' +
-        '<td><span class="name-cell">' + avatarHtml(r.name, 'avatar-sm') + '<span>' +
-        S.escapeHtml(r.name) + '</span></span></td><td class="num">' + r.score +
-        '</td><td class="num">—</td><td class="num">' + fmt(r.at) + '</td></tr>';
-    }).join('');
-    Array.prototype.forEach.call(body.querySelectorAll('img.avatar'), function (img) {
+    Array.prototype.forEach.call(document.querySelectorAll('img.avatar'), function (img) {
       img.addEventListener('error', function () { img.remove(); });
     });
   }
