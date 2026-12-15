@@ -1,6 +1,6 @@
-/* 舊 UI 相容修補：快取升版 v39 → v41（所有人可存檔、免密碼）。
+/* 舊 UI 相容修補：快取升版 v42 → v43（隨機預錄語音包六種聲音）。
    其餘行為與舊版相同，只多預先快取兩個修補檔，確保離線也載得到。 */
-var CACHE = 'drone-score-v41';
+var CACHE = 'drone-score-v43';
 
 var APP_FILES = [
   './',
@@ -13,6 +13,12 @@ var APP_FILES = [
   './js/scoreboard.js',
   './js/old-ui-compat.js',
   './js/rank.js',
+  './assets/voice/male.mp3',
+  './assets/voice/female.mp3',
+  './assets/voice/cartoon.mp3',
+  './assets/voice/kid.mp3',
+  './assets/voice/robot.mp3',
+  './assets/voice/deep.mp3',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
