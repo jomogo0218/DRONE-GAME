@@ -1,4 +1,4 @@
-/* 2026-12-15 橫直式響應式＋明顯換聲音按鈕＋快取修補。語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
+/* 2026-12-15 直式遮罩移除＋語音面板不重疊＋橫直式響應式＋明顯換聲音按鈕＋快取修補。語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
 (function (root) {
   var blueScore = 0;
   var redScore = 0;
@@ -135,7 +135,7 @@
       if (opts.onDone) opts.onDone();
       return;
     }
-    loadVoicePack().then(function (buffer) {
+    Promise.all([loadVoicePack(), unlockAudio()]).then(function (res) { var buffer = res[0];
       if (token !== voicePlayToken) return;
       if (!buffer) {
         if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
@@ -829,6 +829,19 @@
     return audioContext;
   }
 
+  function unlockAudio() {
+    var ctx = getAudioCtx();
+    if (!ctx) return Promise.resolve(null);
+    try {
+      var silent = ctx.createBuffer(1, 1, 22050);
+      var src = ctx.createBufferSource();
+      src.buffer = silent; src.connect(ctx.destination); src.start(0);
+    } catch (e) {}
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      return ctx.resume().then(function(){ return ctx; }).catch(function(){ return ctx; });
+    }
+    return Promise.resolve(ctx);
+  }
   function soundWhistle(loud) {
     try {
       var ctx = getAudioCtx();
@@ -970,12 +983,8 @@
     var brush = mode === 'brush';
     syncNamePhotoVisibility();
     syncNamePlaceholders();
-    document.getElementById('orientGuideBadge').textContent = '橫直式皆可';
-    document.getElementById('orientGuideTitle').textContent = '橫式直式都能用';
-    document.getElementById('orientGuideText').textContent = brush
-      ? '刷球大賽為單人計分，橫式直式皆可，計時 1 分鐘，點畫面即可得分。'
-      : '橫式左藍右紅、直式上藍下紅，兩種都能用。';
-    document.getElementById('orientGuideActionLabel').textContent = '全螢幕';
+    var orientModal = document.getElementById('orientGuideModal');
+    if (orientModal) orientModal.remove();
     var brushBtn = document.getElementById('brushModeBtn');
     if (brushBtn) {
       brushBtn.textContent = brush ? '退出刷球' : '刷球';
@@ -1598,7 +1607,9 @@
     style.id = 'responsiveLayoutStyle';
     style.textContent = [
       'html,body{height:100dvh!important;max-height:100dvh;overscroll-behavior:none}',
-      '#orientGuideModal{display:none!important}',
+      '#orientGuideModal{display:none!important;visibility:hidden!important;pointer-events:none!important}',
+      '#voiceSettingsPanel{position:fixed!important;left:10px!important;right:10px!important;bottom:122px!important;width:auto!important;max-width:340px!important;margin-left:auto!important;max-height:min(68dvh,520px)!important;overflow-y:auto!important;background:#0f172a!important;z-index:10002!important;box-sizing:border-box!important}',
+      '#voiceChangeBtn,#voiceSettingsBtn{z-index:10001!important}',
       'main{min-height:0!important}',
       '.score-num{font-size:clamp(64px,18vmin,180px)!important;line-height:1!important}',
       '#mainTimer{font-size:clamp(34px,9vmin,64px)!important}',
@@ -1634,6 +1645,8 @@
       '@media (max-width:420px){#topChrome header button,#topChrome header a{padding:4px 8px!important;font-size:11px!important}}'
     ].join('\n');
     document.head.appendChild(style);
+    var modal = document.getElementById('orientGuideModal');
+    if (modal) modal.remove();
   }
 
   function injectVoiceSettings() {
@@ -1646,10 +1659,10 @@
     changeBtn.style.cssText = 'position:fixed;right:10px;bottom:62px;z-index:9999;padding:12px 18px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#111827;border:2px solid #fde68a;font-weight:900;font-size:16px;box-shadow:0 6px 20px rgba(249,115,22,.55);cursor:pointer';
     function syncChangeBtn() { changeBtn.textContent = '🔀 換聲音：' + selectedVoicePack.label; }
     syncChangeBtn();
-    changeBtn.addEventListener('click', function(){ rerollVoicePack(); syncChangeBtn(); sync(); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); }, 300); });
+    changeBtn.addEventListener('click', function(){ unlockAudio(); rerollVoicePack(); syncChangeBtn(); sync(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
     var panel = document.createElement('div');
     panel.id = 'voiceSettingsPanel';
-    panel.style.cssText = 'position:fixed;right:10px;bottom:118px;z-index:9999;width:min(280px,calc(100vw - 20px));padding:12px;border-radius:14px;background:rgba(15,23,42,.95);color:#fff;border:1px solid rgba(255,255,255,.3);display:none;font-size:13px';
+    panel.style.cssText = 'position:fixed;left:10px;right:10px;bottom:122px;z-index:10002;width:auto;max-width:340px;margin-left:auto;max-height:min(68dvh,520px);overflow-y:auto;padding:14px;border-radius:14px;background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,.35);display:none;font-size:13px;box-shadow:0 12px 40px rgba(0,0,0,.65);box-sizing:border-box';
     function row(label, key, min, max, step) {
       return '<label style="display:block;margin:8px 0">' + label + ' <span id="vs-' + key + '-val"></span>' +
         '<input id="vs-' + key + '" type="range" min="' + min + '" max="' + max + '" step="' + step + '" style="width:100%"></label>';
@@ -1677,8 +1690,9 @@
       });
     });
     btn.addEventListener('click', function(){ panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; sync(); });
-    document.getElementById('vs-test').addEventListener('click', function(){ getAudioCtx(); soundWhistle(false); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); }, 500); });
-    document.getElementById('vs-reroll').addEventListener('click', function(){ rerollVoicePack(); syncChangeBtn(); sync(); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽'); }, 300); });
+    document.getElementById('vs-close').addEventListener('click', function(){ panel.style.display = 'none'; });
+    document.getElementById('vs-test').addEventListener('click', function(){ unlockAudio(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
+    document.getElementById('vs-reroll').addEventListener('click', function(){ unlockAudio(); rerollVoicePack(); syncChangeBtn(); sync(); speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); });
     document.getElementById('vs-reset').addEventListener('click', function(){ voiceSettings = { rate:1, voiceVolume:1, whistleVolume:1, whistleLength:1 }; saveVoiceSettings(); sync(); });
     sync();
   }
@@ -1690,7 +1704,7 @@
       var reloadedForSW = false;
       root.navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (reloadedForSW) return; reloadedForSW = true;
-        try { if (!root.sessionStorage.getItem('chsh-sw-reloaded-v45')) { root.sessionStorage.setItem('chsh-sw-reloaded-v45','1'); root.location.reload(); } } catch (e) {}
+        try { if (!root.sessionStorage.getItem('chsh-sw-reloaded-v46')) { root.sessionStorage.setItem('chsh-sw-reloaded-v46','1'); root.location.reload(); } } catch (e) {}
       });
     }
     injectResponsiveLayout();
@@ -1717,7 +1731,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=45').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=46').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
