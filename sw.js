@@ -1,36 +1,100 @@
-/* 修復版 Service Worker：只快取同源檔案，跨來源（大頭貼/GAS）不快取。 */
-var CACHE = 'drone-score-v37-logo';
-var APP_FILES = ['./', './index.html', './rank.html','./css/app.css','./js/scoreboard.js', './css/scoreboard.css', './css/rank.css',
-  './js/security.js', './js/roster.js', './js/scoreboard.js', './js/rank.js',
-  './assets/logo-chsh.png', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+var CACHE = 'drone-score-v33';
+var APP_FILES = [
+  './',
+  './index.html',
+  './rank.html',
+  './css/scoreboard.css',
+  './css/rank.css',
+  './js/roster.js',
+  './js/scoreboard.js',
+  './js/rank.js',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
+];
 
-self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(APP_FILES); })
-    .then(function () { return self.skipWaiting(); }));
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE).then(function (cache) {
+      return cache.addAll(APP_FILES);
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
 });
-self.addEventListener('activate', function (e) {
-  e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE; })
-      .map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (key) {
+        return key !== CACHE;
+      }).map(function (key) {
+        return caches.delete(key);
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
 });
-self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET') return;
-  var url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) return; // 跨來源直接走網路，不留快取
-  if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then(function (r) {
-      var copy = r.clone();
-      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-      return r;
-    }).catch(function () { return caches.match('./index.html'); }));
+
+self.addEventListener('fetch', function (event) {
+  if (event.request.method !== 'GET') return;
+  var url = new URL(event.request.url);
+  var sameOrigin = url.origin === self.location.origin;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith(networkFirst(event.request));
     return;
   }
-  e.respondWith(caches.match(e.request).then(function (hit) {
-    return hit || fetch(e.request).then(function (r) {
-      var copy = r.clone();
-      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-      return r;
-    });
-  }));
+
+  if (sameOrigin) {
+    event.respondWith(cacheFirst(event.request));
+    return;
+  }
+
+  event.respondWith(staleWhileRevalidate(event.request));
 });
+
+function networkFirst(request) {
+  return fetch(request).then(function (response) {
+    var copy = response.clone();
+    caches.open(CACHE).then(function (cache) {
+      cache.put(request, copy);
+    });
+    return response;
+  }).catch(function () {
+    return caches.match(request).then(function (cached) {
+      return cached || caches.match('./index.html');
+    });
+  });
+}
+
+function cacheFirst(request) {
+  return caches.match(request).then(function (cached) {
+    if (cached) return cached;
+    return fetch(request).then(function (response) {
+      var copy = response.clone();
+      caches.open(CACHE).then(function (cache) {
+        cache.put(request, copy);
+      });
+      return response;
+    });
+  });
+}
+
+function staleWhileRevalidate(request) {
+  return caches.match(request).then(function (cached) {
+    var refreshed = fetch(request).then(function (response) {
+      if (response && response.ok) {
+        var copy = response.clone();
+        caches.open(CACHE).then(function (cache) {
+          cache.put(request, copy);
+        });
+      }
+      return response;
+    }).catch(function () {
+      return cached;
+    });
+    return cached || refreshed;
+  });
+}

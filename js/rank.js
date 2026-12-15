@@ -1,123 +1,288 @@
-/* 修復版排行榜：只用 GAS 公開排行榜資料，不下載名單與全部紀錄；
-   所有數字 Number 化、姓名跳脫、大頭貼網址白名單、無 inline onerror。 */
 (function () {
-  'use strict';
+  var SCORE_RECORD_KEY = 'chsh-drone-score-records-v1';
+  var GAS_URL_KEY = 'chsh-drone-gas-url-v1';
+  var AVATAR_KEY = 'chsh-drone-avatars-v1';
+  var avatarMap = {};
   var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyj4TyGJjRhlu5U1bTZ_vFF86C80HotK8_3IH5C6LHHPNw6J-chC3sHizVHcvJH6Nsw_Q/exec';
-  // 排行榜只保留刷分賽：無刷／有刷，不再顯示 1.5／2／3 分鐘場次分類。
-  var boards = {
-    'brush-none': { title: '無刷', label: '刷分賽無刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['無刷']; } },
-    'brush-yes': { title: '有刷', label: '刷分賽有刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['有刷']; } }
-  };
-  var current = 'brush-none', data = null, avatars = {};
-  var S = window.DroneSecurity;
+  var LEGACY_GAS_URLS = [
+    'https://script.google.com/macros/s/AKfycbw4UuF64TfP8u7r73_BVorC3eMmmufKxFsxNkdAsRi267L4i-cw256ic8PrgjRNZKV0Kw/exec'
+  ];
+  var scoreRecords = { match: [], brush: [] };
+  var currentBoard = '90';
+  var sourceLabel = '本機紀錄';
 
-  // HTML 分頁 data-board 寫法不一（brush-無刷／無刷／brushless…）時，
-  // 一律對應回 boards 的 key，避免 boards[current] 為 undefined 使標題不切換。
-  function normalizeBoard(value, text) {
-    var v = String(value || '').trim();
-    if (boards[v]) return v;
-    var s = (v + ' ' + String(text || '')).toLowerCase();
-    if (/無刷|brushless|brush-none|brush_none|none/.test(s)) return 'brush-none';
-    if (/有刷|brushed|brush-yes|brush_yes/.test(s)) return 'brush-yes';
-    if (/brush|刷/.test(s)) return 'brush-none';
-    // 舊連結 ?board=90／120／180 或舊場次分頁一律視為無效，回到預設無刷。
-    return null;
+  var boards = {
+    '90': { title: '1.5分 場次排行榜', kind: 'match', length: 90 },
+    '120': { title: '2 分鐘場次排行榜', kind: 'match', length: 120 },
+    '180': { title: '3 分鐘場次排行榜', kind: 'match', length: 180 },
+    'brush-none': { title: '刷分賽無刷排行榜', kind: 'brush', brushType: '無刷' },
+    'brush-yes': { title: '刷分賽有刷排行榜', kind: 'brush', brushType: '有刷' }
+  };
+
+  function cleanName(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  }
+
+  function escapeHtml(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatTime(ts) {
+    var d = new Date(ts || Date.now());
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mi = String(d.getMinutes()).padStart(2, '0');
+    return mm + '/' + dd + ' ' + hh + ':' + mi;
+  }
+
+  function matchLengthOf(item) {
+    var seconds = Number(item && item.length);
+    if (seconds === 90 || seconds === 120 || seconds === 180) return seconds;
+    return 180;
+  }
+
+  function rankRows(rows) {
+    rows.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return (b.at || 0) - (a.at || 0);
+    });
+    var lastScore = null;
+    var lastRank = 0;
+    rows.forEach(function (row, index) {
+      if (lastScore === null || row.score !== lastScore) lastRank = index + 1;
+      row.rank = lastRank;
+      lastScore = row.score;
+    });
+    return rows;
+  }
+
+  function buildMatchRanks(lengthSeconds) {
+    var best = {};
+    scoreRecords.match.forEach(function (item) {
+      if (matchLengthOf(item) !== lengthSeconds) return;
+      [
+        { name: cleanName(item.blueName), score: Number(item.blue) || 0, at: item.at },
+        { name: cleanName(item.redName), score: Number(item.red) || 0, at: item.at }
+      ].forEach(function (side) {
+        if (!side.name) return;
+        var current = best[side.name];
+        if (!current) {
+          best[side.name] = { name: side.name, score: side.score, at: side.at, plays: 1 };
+        } else {
+          current.plays += 1;
+          if (side.score > current.score || (side.score === current.score && side.at > current.at)) {
+            current.score = side.score;
+            current.at = side.at;
+          }
+        }
+      });
+    });
+    return rankRows(Object.keys(best).map(function (key) { return best[key]; }));
+  }
+
+  function brushTypeOf(item) {
+    var saved = String(item && item.brushType || '');
+    if (saved === '有刷' || saved === '無刷') return saved;
+    return typeof window.rosterBrushType === 'function' ? window.rosterBrushType(item && item.name) : '';
+  }
+
+  function buildBrushRanks(brushType) {
+    var best = {};
+    scoreRecords.brush.forEach(function (item) {
+      var name = cleanName(item.name);
+      if (!(typeof window.isRosterName === 'function' && window.isRosterName(name))) return;
+      if (brushTypeOf(item) !== brushType) return;
+      var score = Number(item.score) || 0;
+      var current = best[name];
+      if (!current) best[name] = { name: name, score: score, at: item.at, plays: 1 };
+      else {
+        best[name].plays += 1;
+        if (score > current.score || (score === current.score && item.at > current.at)) {
+          best[name].score = score;
+          best[name].at = item.at;
+        }
+      }
+    });
+    return rankRows(Object.keys(best).map(function (key) { return best[key]; }));
+  }
+
+  function currentRanks() {
+    var board = boards[currentBoard];
+    return board.kind === 'brush' ? buildBrushRanks(board.brushType) : buildMatchRanks(board.length);
+  }
+
+  function loadLocal() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(SCORE_RECORD_KEY) || '{}');
+      scoreRecords.match = Array.isArray(parsed.match) ? parsed.match : [];
+      scoreRecords.brush = Array.isArray(parsed.brush) ? parsed.brush : [];
+    } catch (err) {
+      scoreRecords = { match: [], brush: [] };
+    }
+    try {
+      var avatars = JSON.parse(localStorage.getItem(AVATAR_KEY) || '{}');
+      avatarMap = avatars && typeof avatars === 'object' ? avatars : {};
+    } catch (err) {
+      avatarMap = {};
+    }
+  }
+
+  function avatarFor(name) {
+    var key = cleanName(name);
+    return key && avatarMap[key] ? avatarMap[key] : '';
+  }
+
+  function avatarHtml(name, sizeClass) {
+    var src = avatarFor(name);
+    if (src) {
+      return '<img class="avatar ' + (sizeClass || '') + '" src="' + escapeHtml(src) + '" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:this.className+\' avatar-fallback\',textContent:\'?\'}))">';
+    }
+    var letter = escapeHtml((cleanName(name) || '?').slice(0, 1));
+    return '<span class="avatar avatar-fallback ' + (sizeClass || '') + '">' + letter + '</span>';
+  }
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(SCORE_RECORD_KEY, JSON.stringify(scoreRecords));
+    } catch (err) {}
   }
 
   function gasUrl() {
     try {
-      var saved = String(localStorage.getItem('chsh-drone-gas-url-v1') || '').trim();
-      return S.isValidGasUrl(saved) ? saved : DEFAULT_GAS_URL;
-    } catch (e) { return DEFAULT_GAS_URL; }
-  }
-  function fmt(ts) {
-    var d = new Date(Number(ts) || Date.now());
-    function p(n) { return String(n).padStart(2, '0'); }
-    return p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-  }
-  function avatarHtml(name, cls) {
-    var src = S.safeAvatarUrl(avatars[name]);
-    if (src) return '<img class="avatar ' + cls + '" src="' + S.escapeHtml(src) + '" alt="">';
-    return '<span class="avatar avatar-fallback ' + cls + '">' + S.escapeHtml(String(name || '?').slice(0, 1)) + '</span>';
-  }
-  function rows() {
-    var list = data ? (boards[current] || boards['brush-none']).pick(data) : null;
-    if (!Array.isArray(list)) return [];
-    return list.map(function (r) {
-      return { rank: S.num(r.rank, 999), name: String(r.name || '').slice(0, 16),
-               score: S.num(r.score, 100), at: Number(r.at) || 0 };
-    }).filter(function (r) { return r.name; });
-  }
-  function podium(row, place) {
-    if (!row) return '<article class="podium-card place-' + place + '"><div class="medal">' + place +
-      '</div><div class="podium-name">虛位以待</div><div class="podium-score">—</div><div class="podium-meta">尚無成績</div></article>';
-    return '<article class="podium-card place-' + place + '"><div class="medal">' + place + '</div>' +
-      avatarHtml(row.name, 'avatar-lg') + '<div class="podium-name">' + S.escapeHtml(row.name) +
-      '</div><div class="podium-score">' + row.score + '</div><div class="podium-meta">最高分 · ' +
-      fmt(row.at) + '</div></article>';
-  }
-  function render() {
-    var list = rows();
-    var board = boards[current] || boards['brush-none'];
-    document.title = 'CHSH DRONE TEAM｜' + board.label;
-    document.getElementById('boardTitle').innerHTML =
-      '刷分賽<span class="gold">' + board.title + '</span>排行榜';
-    document.getElementById('boardCount').textContent = list.length + ' 名選手';
-    document.getElementById('boardBest').textContent =
-      list.length ? '最高分 ' + list[0].score + ' 球' : '最高分 —';
-    document.getElementById('updatedAt').textContent = '畫面更新 ' + fmt(Date.now());
-    document.getElementById('podium').innerHTML = podium(list[1], 2) + podium(list[0], 1) + podium(list[2], 3);
-    var box = document.getElementById('rankList');
-    if (!list.length) {
-      box.innerHTML = '<div class="empty">這個組別還沒有成績，<br>第一個上場的人就是第一名。</div>';
-    } else {
-      var best = Math.max(1, list[0].score);
-      box.innerHTML = list.map(function (r) {
-        var klass = r.rank <= 3 ? ' top-' + r.rank : '';
-        var gap = r.rank === 1 ? '目前領先' : '距第一名 ' + Math.max(0, list[0].score - r.score) + ' 球';
-        return '<div class="row"><div><span class="rank-pill' + klass + '">' + r.rank + '</span></div>' +
-          '<div><span class="name-cell">' + avatarHtml(r.name, 'avatar-sm') +
-          '<span><span class="name">' + S.escapeHtml(r.name) + '</span>' +
-          '<span class="meta">　' + gap + ' · ' + fmt(r.at) + '</span></span></span>' +
-          '<div class="bar"><i style="width:' + Math.round(r.score / best * 100) + '%"></i></div></div>' +
-          '<div class="score">' + r.score + '<small>最高進球</small></div></div>';
-      }).join('');
+      var saved = String(localStorage.getItem(GAS_URL_KEY) || '').trim();
+      if (!saved || LEGACY_GAS_URLS.indexOf(saved) !== -1) return DEFAULT_GAS_URL;
+      return saved;
+    } catch (err) {
+      return DEFAULT_GAS_URL;
     }
-    Array.prototype.forEach.call(document.querySelectorAll('img.avatar'), function (img) {
-      img.addEventListener('error', function () { img.remove(); });
+  }
+
+  function setStatus(text) {
+    var el = document.getElementById('rankStatus');
+    if (el) el.textContent = text;
+  }
+
+  function syncFromGas() {
+    var url = gasUrl();
+    if (!url) {
+      sourceLabel = '本機紀錄';
+      setStatus('資料來源：本機紀錄');
+      return Promise.resolve(false);
+    }
+    setStatus('正在同步 Google 試算表…');
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'list' })
+    }).then(function (res) {
+      return res.json();
+    }).then(function (data) {
+      if (!data || data.ok === false) throw new Error('sync failed');
+      if (Array.isArray(data.roster) && data.roster.length && typeof window.updateDroneRoster === 'function') {
+        window.updateDroneRoster(data.roster);
+      }
+      if (Array.isArray(data.match)) scoreRecords.match = data.match;
+      if (Array.isArray(data.brush)) scoreRecords.brush = data.brush;
+      if (data.avatars && typeof data.avatars === 'object') {
+        Object.keys(data.avatars).forEach(function (name) {
+          var key = cleanName(name);
+          if (key && data.avatars[name]) avatarMap[key] = data.avatars[name];
+        });
+        try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatarMap)); } catch (err) {}
+      }
+      saveLocal();
+      sourceLabel = 'Google 試算表';
+      setStatus('資料來源：Google 試算表 · 剛剛更新');
+      return true;
+    }).catch(function () {
+      sourceLabel = '本機紀錄';
+      setStatus('試算表同步失敗，改顯示本機紀錄');
+      return false;
     });
   }
-  function sync() {
-    var el = document.getElementById('rankStatus');
-    if (el) el.textContent = '正在同步 Google 試算表…';
-    return fetch(gasUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'list' }) })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || d.ok === false) throw new Error('sync');
-        data = d; avatars = (d.avatars && typeof d.avatars === 'object') ? d.avatars : {};
-        if (el) el.textContent = '資料來源：Google 試算表 · 剛剛更新';
-      })
-      .catch(function () { if (el) el.textContent = '試算表同步失敗'; })
-      .then(render);
+
+  function podiumCard(row, place) {
+    if (!row) {
+      return '<article class="podium-card place-' + place + '"><div class="medal">' + place + '</div><div class="podium-name">虛位以待</div><div class="podium-score">—</div><div class="podium-meta">尚無成績</div></article>';
+    }
+    return '<article class="podium-card place-' + place + '">'
+      + '<div class="medal">' + place + '</div>'
+      + avatarHtml(row.name, 'avatar-lg')
+      + '<div class="podium-name">' + escapeHtml(row.name) + '</div>'
+      + '<div class="podium-score">' + row.score + '</div>'
+      + '<div class="podium-meta">最高分 · ' + formatTime(row.at) + '</div>'
+      + '</article>';
   }
-  document.addEventListener('DOMContentLoaded', function () {
-    var board = normalizeBoard(new URLSearchParams(location.search).get('board'), '');
-    if (board) current = board;
+
+  function render() {
+    var board = boards[currentBoard];
+    var ranks = currentRanks();
+    document.getElementById('boardTitle').textContent = board.title;
+    document.getElementById('boardCount').textContent = ranks.length + ' 名選手／隊伍';
+    document.getElementById('updatedAt').textContent = '畫面更新 ' + formatTime(Date.now());
+
+    var first = ranks[0] || null;
+    var second = ranks[1] || null;
+    var third = ranks[2] || null;
+    document.getElementById('podium').innerHTML = podiumCard(second, 2) + podiumCard(first, 1) + podiumCard(third, 3);
+
+    var body = document.getElementById('rankBody');
+    if (!ranks.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">' + (board.kind === 'brush' ? '這個刷分組還沒有可排名的成績。同一人有刷與無刷會分開計算。' : '這個項目還沒有可排名的成績。場次需填寫姓名才會進入排行榜。') + '</td></tr>';
+      return;
+    }
+    body.innerHTML = ranks.map(function (row) {
+      var klass = row.rank <= 3 ? ' top-' + row.rank : '';
+      return '<tr>'
+        + '<td><span class="rank-pill' + klass + '">' + row.rank + '</span></td>'
+        + '<td><span class="name-cell">' + avatarHtml(row.name, 'avatar-sm') + '<span>' + escapeHtml(row.name) + '</span></span></td>'
+        + '<td class="num">' + row.score + '</td>'
+        + '<td class="num">' + (row.plays || 1) + '</td>'
+        + '<td class="num">' + formatTime(row.at) + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  function setBoard(id) {
+    if (!boards[id]) return;
+    currentBoard = id;
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
-      var boardKey = normalizeBoard(tab.getAttribute('data-board'), tab.textContent);
-      if (!boardKey) { tab.remove(); return; } // 移除舊 1.5／2／3 分鐘場次分頁
-      tab.classList.toggle('is-active', boardKey === current);
+      tab.classList.toggle('is-active', tab.getAttribute('data-board') === id);
+    });
+    render();
+  }
+
+  function refresh() {
+    loadLocal();
+    render();
+    return syncFromGas().then(function () {
+      render();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var params = new URLSearchParams(location.search);
+    var board = params.get('board');
+    if (board === 'brush') board = 'brush-none';
+    if (board && boards[board]) currentBoard = board;
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
       tab.addEventListener('click', function () {
-        current = normalizeBoard(tab.getAttribute('data-board'), tab.textContent) || current;
-        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
-          t.classList.toggle('is-active', t === tab);
-        });
-        render();
+        setBoard(tab.getAttribute('data-board'));
       });
     });
-    document.getElementById('refreshBtn').addEventListener('click', sync);
-    render(); sync();
-    setInterval(sync, 30000); // 原 12 秒改 30 秒，省 GAS 配額
+
+    document.getElementById('refreshBtn').addEventListener('click', function () {
+      refresh();
+    });
+
+    setBoard(currentBoard);
+    refresh();
+    setInterval(refresh, 12000);
   });
 })();
