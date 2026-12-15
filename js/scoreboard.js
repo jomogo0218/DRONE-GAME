@@ -1,3 +1,4 @@
+/* 2026-12-15 修補：1.5/2/3 分鐘對抗賽（含點球）不輸入姓名與照片；刷分賽保留姓名選單、有刷/無刷與藍邊大頭貼。對抗賽紀錄姓名留空，畫面顯示藍方/紅方，GAS 後端允許空姓名。 */
 (function (root) {
   var blueScore = 0;
   var redScore = 0;
@@ -117,13 +118,11 @@
       var select = nameInput('blueNameSelect');
       return cleanName(select && select.value) || fallback;
     }
-    var input = nameInput('blueNameInput');
-    return cleanName(input && input.value) || fallback;
+    return fallback; // 對抗賽不輸入姓名
   }
 
   function readRedName(fallback) {
-    var input = nameInput('redNameInput');
-    return cleanName(input && input.value) || fallback;
+    return fallback; // 對抗賽不輸入姓名
   }
 
   function persistNames() {
@@ -138,8 +137,8 @@
         saved.brush = readBlueName('');
         saved.brushType = readSelectedBrushType();
       } else {
-        saved.blue = readBlueName('');
-        saved.red = readRedName('');
+        delete saved.blue;
+        delete saved.red;
       }
       localStorage.setItem(PLAYER_NAME_KEY, JSON.stringify(saved));
     } catch (err) {}
@@ -180,8 +179,8 @@
   }
 
   function refreshAvatarPreviews() {
-    setAvatarPreview('blue', avatarFor(readBlueName('')));
-    setAvatarPreview('red', avatarFor(readRedName('')));
+    setAvatarPreview('blue', mode === 'brush' ? avatarFor(readBlueName('')) : '');
+    setAvatarPreview('red', '');
   }
 
   function compressAvatar(file, done) {
@@ -223,6 +222,7 @@
     var input = document.getElementById(side + 'AvatarInput');
     if (!input) return;
     input.addEventListener('change', function () {
+      if (mode !== 'brush' || side !== 'blue') { input.value = ''; return; }
       var file = input.files && input.files[0];
       input.value = '';
       if (!file) return;
@@ -251,11 +251,27 @@
       var blue = nameInput('blueNameInput');
       var red = nameInput('redNameInput');
       var brush = nameInput('blueNameSelect');
-      if (blue && parsed.blue) blue.value = cleanName(parsed.blue);
-      if (red && parsed.red) red.value = cleanName(parsed.red);
+      if (blue) blue.value = '';
+      if (red) red.value = '';
       if (brush && playerOnRoster(parsed.brush)) brush.value = cleanName(parsed.brush);
       if (normalizeBrushType(parsed.brushType)) setSelectedBrushType(parsed.brushType);
     } catch (err) {}
+  }
+
+  function syncNamePhotoVisibility() {
+    if (!document.getElementById('noNameMatchStyle')) {
+      var style = document.createElement('style');
+      style.id = 'noNameMatchStyle';
+      style.textContent =
+        'body:not(.mode-brush) #blueNameInput,body:not(.mode-brush) #redNameInput,' +
+        'body:not(.mode-brush) #blueAvatarPick,body:not(.mode-brush) #redAvatarPick,' +
+        'body:not(.mode-brush) label[for="blueNameInput"],body:not(.mode-brush) label[for="redNameInput"],' +
+        'body:not(.mode-brush) label[for="blueAvatarInput"],body:not(.mode-brush) label[for="redAvatarInput"]' +
+        '{display:none!important}' +
+        'body.mode-brush #blueNameInput,body.mode-brush #redNameInput,body.mode-brush #redAvatarPick{display:none!important}';
+      document.head.appendChild(style);
+    }
+    refreshAvatarPreviews();
   }
 
   function syncNamePlaceholders() {
@@ -824,6 +840,7 @@
 
   function syncOrientGuide() {
     var brush = mode === 'brush';
+    syncNamePhotoVisibility();
     syncNamePlaceholders();
     document.getElementById('orientGuideBadge').textContent = '請轉成橫向';
     document.getElementById('orientGuideTitle').textContent = '請將手機轉為橫向螢幕';
@@ -1469,7 +1486,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=33').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=39').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
