@@ -13,6 +13,21 @@
   var current = '90', data = null, avatars = {};
   var S = window.DroneSecurity;
 
+  // HTML 分頁 data-board 寫法不一（brush-無刷／無刷／brushless…）時，
+  // 一律對應回 boards 的 key，避免 boards[current] 為 undefined 使標題不切換。
+  function normalizeBoard(value, text) {
+    var v = String(value || '').trim();
+    if (boards[v]) return v;
+    var s = (v + ' ' + String(text || '')).toLowerCase();
+    if (/無刷|brushless|brush-none|brush_none|none/.test(s)) return 'brush-none';
+    if (/有刷|brushed|brush-yes|brush_yes/.test(s)) return 'brush-yes';
+    if (/brush|刷/.test(s)) return 'brush-none';
+    if (/90|1\.5/.test(s)) return '90';
+    if (/120|2\s*分/.test(s)) return '120';
+    if (/180|3\s*分/.test(s)) return '180';
+    return null;
+  }
+
   function gasUrl() {
     try {
       var saved = String(localStorage.getItem('chsh-drone-gas-url-v1') || '').trim();
@@ -30,7 +45,7 @@
     return '<span class="avatar avatar-fallback ' + cls + '">' + S.escapeHtml(String(name || '?').slice(0, 1)) + '</span>';
   }
   function rows() {
-    var list = data ? boards[current].pick(data) : null;
+    var list = data ? (boards[current] || boards['90']).pick(data) : null;
     if (!Array.isArray(list)) return [];
     return list.map(function (r) {
       return { rank: S.num(r.rank, 999), name: String(r.name || '').slice(0, 16),
@@ -47,7 +62,7 @@
   }
   function render() {
     var list = rows();
-    document.getElementById('boardTitle').textContent = boards[current].title;
+    document.getElementById('boardTitle').textContent = (boards[current] || boards['90']).title;
     document.getElementById('boardCount').textContent = list.length + ' 名選手／隊伍';
     document.getElementById('updatedAt').textContent = '畫面更新 ' + fmt(Date.now());
     document.getElementById('podium').innerHTML = podium(list[1], 2) + podium(list[0], 1) + podium(list[2], 3);
@@ -82,13 +97,13 @@
       .then(render);
   }
   document.addEventListener('DOMContentLoaded', function () {
-    var board = new URLSearchParams(location.search).get('board');
-    if (board === 'brush') board = 'brush-none';
-    if (board && boards[board]) current = board;
+    var board = normalizeBoard(new URLSearchParams(location.search).get('board'), '');
+    if (board) current = board;
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
-      tab.classList.toggle('is-active', tab.getAttribute('data-board') === current);
+      tab.classList.toggle('is-active',
+        normalizeBoard(tab.getAttribute('data-board'), tab.textContent) === current);
       tab.addEventListener('click', function () {
-        current = tab.getAttribute('data-board');
+        current = normalizeBoard(tab.getAttribute('data-board'), tab.textContent) || current;
         Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
           t.classList.toggle('is-active', t === tab);
         });
