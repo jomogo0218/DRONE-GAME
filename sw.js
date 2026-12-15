@@ -1,6 +1,6 @@
-/* 舊 UI 相容修補：快取升版 v47 → v48（iPhone 瀏海安全區）（橫直式響應式＋換聲音按鈕；含語音沒變修復：JS/CSS 改 networkFirst，避免舊快取供舊程式）。
+/* 舊 UI 相容修補：快取升版 v48 → v49（功能面板移到下方避瀏海、完整顯示不切邊）（橫直式響應式＋換聲音按鈕；含語音沒變修復：JS/CSS 改 networkFirst，避免舊快取供舊程式）。
    其餘行為與舊版相同，只多預先快取兩個修補檔，確保離線也載得到。 */
-var CACHE = 'drone-score-v48';
+var CACHE = 'drone-score-v49';
 
 var APP_FILES = [
   './',
