@@ -1,6 +1,6 @@
-/* 舊 UI 相容修補：快取升版 v48 → v49（功能面板移到下方避瀏海、完整顯示不切邊）（橫直式響應式＋換聲音按鈕；含語音沒變修復：JS/CSS 改 networkFirst，避免舊快取供舊程式）。
-   其餘行為與舊版相同，只多預先快取兩個修補檔，確保離線也載得到。 */
-var CACHE = 'drone-score-v49';
+/* 資安修補：快取升版 v49 → v50（紀錄分數欄位數字檢查、escapeHtml 補單引號）。
+   其餘行為與 v49 相同（下方功能面板避瀏海、JS/CSS networkFirst）。 */
+var CACHE = 'drone-score-v50';
 
 var APP_FILES = [
   './',
