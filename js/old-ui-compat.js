@@ -1,15 +1,15 @@
-/* 舊 UI 相容修補外掛（2026-12-15）
-   目的：保留舊版計分器畫面與 js/scoreboard.js 不動，只補上與修復版 GAS 後端的相容：
-   1. 紀錄面板加「老師密碼」欄位與「清除全部本機資料」按鈕（DOM 注入，不改版面設計）。
-   2. 寫入（saveMatch / saveBrush / saveAvatar）與載入名單（list）自動附老師權杖；
-      未輸入密碼時不送出、跳出提示，成績先排隊，輸入密碼後自動補送（不重複送）。
+/* 舊 UI 相容修補外掛（2026-12-15，所有人可存檔版）
+   目的：保留舊版計分器畫面與 js/scoreboard.js 不動，只補上與 GAS 後端的相容：
+   1. 紀錄面板顯示「所有人可存檔」提示與「清除全部本機資料」按鈕（DOM 注入，不改版面設計）。
+   2. 寫入（saveMatch / saveBrush / saveAvatar）免密碼、免權杖，計分器紀錄時自動送出存檔；
+      啟動時計分器原本就會 syncFromGas 載入公開資料。
    3. GAS 網址白名單：只接受 https://script.google.com/macros/s/.../exec，
       存入本機或送出請求前都會檢查，假網址一律阻擋。
    4. 回傳與本機紀錄資料淨化：數字欄位做上限、大頭貼網址白名單、
       姓名/備註去除單引號（補舊 escapeHtml 未跳脫單引號的縫隙）。
    5. 大頭貼只收 JPEG/PNG 且檔案上限 8MB。
    載入順序：js/security.js → js/roster.js → js/scoreboard.js → 本檔。
-   本檔不含任何密碼或權杖；密碼只存在 sessionStorage，關分頁即消失。 */
+   本檔不含任何密碼或權杖；舊版留下的老師權杖會在啟動時清除且不再送出。 */
 (function (root) {
   'use strict';
   var S = root.DroneSecurity;
@@ -20,7 +20,6 @@
   var AVATAR_KEY = 'chsh-drone-avatars-v1';
   var WRITE_ACTIONS = { saveMatch: 1, saveBrush: 1, saveAvatar: 1 };
   var AVATAR_MAX_BYTES = 8 * 1024 * 1024;
-  var pendingWrites = []; // 未輸入密碼時被擋下的寫入，輸入密碼後補送
   var warnedBadUrl = false;
 
   function cleanText(v, max) {
@@ -120,7 +119,7 @@
     } catch (e) {}
   }
 
-  /* ---------- 請求攔截：附權杖、擋假網址、未輸密碼提示 ---------- */
+  /* ---------- 請求攔截：移除舊權杖、擋假網址、淨化回傳 ---------- */
   var originalFetch = root.fetch ? root.fetch.bind(root) : null;
 
   function syntheticResponse(payload) {
@@ -130,40 +129,8 @@
   }
 
   function setHint(text) {
-    var el = document.getElementById('teacherTokenHint');
+    var el = document.getElementById('openSaveHint');
     if (el) el.textContent = text;
-  }
-
-  function flushPendingWrites() {
-    var token = S.getToken();
-    if (!token || !pendingWrites.length || !originalFetch) return Promise.resolve(0);
-    var queue = pendingWrites.slice();
-    pendingWrites = [];
-    var sent = 0;
-    var chain = Promise.resolve();
-    queue.forEach(function (job) {
-      chain = chain.then(function () {
-        var body = JSON.parse(job.bodyText);
-        body.token = token;
-        return originalFetch(job.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(body)
-        }).then(function (res) { return res.json(); }).then(function (data) {
-          if (data && data.ok !== false) sent += 1;
-          else pendingWrites.push(job); // 密碼錯誤等情況留待下次
-        }).catch(function () { pendingWrites.push(job); });
-      });
-    });
-    return chain.then(function () {
-      if (sent > 0) {
-        setHint('已補送 ' + sent + ' 筆先前未寫入的紀錄到試算表。');
-        if (typeof root.syncFromGas === 'function') root.syncFromGas(true);
-      } else if (pendingWrites.length) {
-        setHint('補送未成功，請確認老師密碼是否正確，再重新輸入一次。');
-      }
-      return sent;
-    });
   }
 
   function installFetchGuard() {
@@ -186,15 +153,7 @@
         return syntheticResponse({ ok: false, error: 'GAS 網址格式不正確' });
       }
 
-      var token = S.getToken();
-      if (WRITE_ACTIONS[action] && !token) {
-        if (pendingWrites.length < 30) pendingWrites.push({ url: url, bodyText: bodyText });
-        setHint('尚未輸入老師密碼：這筆只存在本機。輸入密碼後會自動補送到試算表。');
-        root.alert('尚未輸入老師密碼，這筆紀錄只存在本機、還沒寫入試算表。\n請打開紀錄面板輸入老師密碼，輸入後會自動補送。');
-        return syntheticResponse({ ok: false, error: '未授權：請先在計分器輸入老師密碼' });
-      }
-
-      if (token) body.token = token;
+      delete body.token; // 所有人可存檔：不送密碼/權杖
       var nextInit = {};
       Object.keys(init || {}).forEach(function (k) { nextInit[k] = init[k]; });
       nextInit.body = JSON.stringify(body);
@@ -233,35 +192,18 @@
     });
   }
 
-  /* ---------- 紀錄面板：老師密碼欄位與清除按鈕 ---------- */
+  /* ---------- 紀錄面板：公開存檔提示與清除按鈕 ---------- */
   function injectPanelControls() {
     var gasInput = document.getElementById('gasUrlInput');
-    if (!gasInput || document.getElementById('teacherTokenInput')) return;
+    if (!gasInput || document.getElementById('openSaveHint')) return;
 
     var wrap = document.createElement('div');
     wrap.style.cssText = 'margin-top:10px;text-align:left;';
 
-    var label = document.createElement('label');
-    label.setAttribute('for', 'teacherTokenInput');
-    label.textContent = '老師密碼（寫入成績與大頭貼用）';
-    label.style.cssText = 'display:block;font-size:11px;font-weight:700;opacity:.85;margin-bottom:4px;';
-
-    var input = document.createElement('input');
-    input.id = 'teacherTokenInput';
-    input.type = 'password';
-    input.autocomplete = 'off';
-    input.placeholder = '輸入老師密碼（關閉分頁後自動消失）';
-    input.value = S.getToken();
-    input.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:8px 10px;' +
-      'border-radius:8px;border:1px solid rgba(148,163,184,.45);' +
-      'background:rgba(15,23,42,.55);color:inherit;font-size:13px;';
-
     var hint = document.createElement('div');
-    hint.id = 'teacherTokenHint';
+    hint.id = 'openSaveHint';
     hint.style.cssText = 'font-size:11px;line-height:1.5;opacity:.85;margin-top:4px;';
-    hint.textContent = S.getToken()
-      ? '已輸入老師密碼：成績與大頭貼會寫入試算表。'
-      : '未輸入老師密碼時只能本機計分，成績不會寫入試算表。';
+    hint.textContent = '所有人可存檔：網頁啟動後，紀錄成績與大頭貼會自動寫入試算表，不需輸入密碼。';
 
     var clearBtn = document.createElement('button');
     clearBtn.type = 'button';
@@ -271,27 +213,12 @@
       'border:1px solid rgba(244,63,94,.55);background:transparent;color:inherit;' +
       'font-size:12px;font-weight:700;cursor:pointer;';
 
-    input.addEventListener('input', function () {
-      S.setToken(input.value.trim());
-      hint.textContent = input.value.trim()
-        ? '已輸入老師密碼：成績與大頭貼會寫入試算表。'
-        : '未輸入老師密碼時只能本機計分，成績不會寫入試算表。';
-    });
-    input.addEventListener('change', function () {
-      S.setToken(input.value.trim());
-      if (!input.value.trim()) return;
-      flushPendingWrites().then(function (sent) {
-        if (!sent && typeof root.syncFromGas === 'function') root.syncFromGas(true);
-      });
-    });
     clearBtn.addEventListener('click', function () {
-      if (!root.confirm('確定清除此裝置全部本機資料？\n（姓名、紀錄、大頭貼、GAS 網址與老師密碼都會清掉，不會影響 Google 試算表）')) return;
+      if (!root.confirm('確定清除此裝置全部本機資料？\n（姓名、紀錄、大頭貼與 GAS 網址都會清掉，不會影響 Google 試算表）')) return;
       S.clearAllLocal();
       root.location.reload();
     });
 
-    wrap.appendChild(label);
-    wrap.appendChild(input);
     wrap.appendChild(hint);
     wrap.appendChild(clearBtn);
     gasInput.parentNode.insertBefore(wrap, gasInput.nextSibling);
@@ -300,12 +227,13 @@
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     root.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js?v=37').then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=40').then(function (reg) {
         if (reg && reg.update) reg.update();
       }).catch(function () {});
     });
   }
 
+  try { sessionStorage.removeItem('chsh-drone-teacher-token'); } catch (e) {}
   sanitizeLocalStorage();
   guardGasUrlStorage();
   installFetchGuard();
@@ -318,5 +246,5 @@
   else onReady();
   registerServiceWorker();
 
-  root.DroneOldUiCompat = { flushPendingWrites: flushPendingWrites };
+  root.DroneOldUiCompat = { openSave: true };
 })(window);
