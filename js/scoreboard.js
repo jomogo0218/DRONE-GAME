@@ -195,7 +195,15 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // 紀錄欄位來自試算表／本機暫存，一律當不可信資料：只顯示範圍內的整數
+  function safeNum(value, max) {
+    var n = Math.floor(Number(value));
+    if (!isFinite(n) || n < 0) return 0;
+    return Math.min(n, max);
   }
 
   function nameInput(id) {
@@ -624,12 +632,12 @@
     var count = document.getElementById(countId);
     if (!list) return;
     if (!items.length) {
-      list.innerHTML = '<div class="record-empty">' + emptyText + '</div>';
+      list.innerHTML = '<div class="record-empty">' + escapeHtml(emptyText) + '</div>';
     } else {
       list.innerHTML = items.map(function (item) {
         return '<div class="record-item">'
           + '<div><div class="text-xs font-black text-white">' + escapeHtml(cleanName(item.name) || '未命名') + '</div>'
-          + '<div class="text-[11px] text-slate-300 mt-0.5">得分 <span class="text-emerald-300 font-black text-base">' + item.score + '</span></div></div>'
+          + '<div class="text-[11px] text-slate-300 mt-0.5">得分 <span class="text-emerald-300 font-black text-base">' + safeNum(item.score, 100) + '</span></div></div>'
           + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(item.at) + '</div>'
           + '</div>';
       }).join('');
@@ -653,8 +661,8 @@
         var blueName = escapeHtml(cleanName(item.blueName) || '藍方');
         var redName = escapeHtml(cleanName(item.redName) || '紅方');
         return '<div class="record-item">'
-          + '<div><div class="text-xs font-black text-white">第 ' + item.round + ' 場 · ' + escapeHtml(item.note || '正規賽') + '</div>'
-          + '<div class="text-[11px] text-slate-300 mt-0.5">' + blueName + ' <span class="text-sky-300 font-black">' + item.blue + '</span> : <span class="text-rose-300 font-black">' + item.red + '</span> ' + redName + '</div></div>'
+          + '<div><div class="text-xs font-black text-white">第 ' + safeNum(item.round, 999) + ' 場 · ' + escapeHtml(item.note || '正規賽') + '</div>'
+          + '<div class="text-[11px] text-slate-300 mt-0.5">' + blueName + ' <span class="text-sky-300 font-black">' + safeNum(item.blue, 50) + '</span> : <span class="text-rose-300 font-black">' + safeNum(item.red, 50) + '</span> ' + redName + '</div></div>'
           + '<div class="text-[10px] font-hud text-slate-400 whitespace-nowrap">' + formatRecordTime(item.at) + '</div>'
           + '</div>';
       }).join('');
