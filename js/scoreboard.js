@@ -259,18 +259,25 @@
   }
 
   function syncNamePhotoVisibility() {
-    if (!document.getElementById('noNameMatchStyle')) {
-      var style = document.createElement('style');
-      style.id = 'noNameMatchStyle';
-      style.textContent =
-        'body:not(.mode-brush) #blueNameInput,body:not(.mode-brush) #redNameInput,' +
-        'body:not(.mode-brush) #blueAvatarPick,body:not(.mode-brush) #redAvatarPick,' +
-        'body:not(.mode-brush) label[for="blueNameInput"],body:not(.mode-brush) label[for="redNameInput"],' +
-        'body:not(.mode-brush) label[for="blueAvatarInput"],body:not(.mode-brush) label[for="redAvatarInput"]' +
-        '{display:none!important}' +
-        'body.mode-brush #blueNameInput,body.mode-brush #redNameInput,body.mode-brush #redAvatarPick{display:none!important}';
-      document.head.appendChild(style);
-    }
+    var brush = mode === 'brush';
+    // 直接設定 inline display，不只靠 CSS class（避免快取/樣式順序讓欄位又出現）
+    // 對抗賽 1.5/2/3 分鐘與點球：姓名輸入、刷分姓名選單、有刷無刷選單、照片全部隱藏
+    // 刷分賽：保留姓名選單、有刷/無刷、藍邊照片；隱藏藍/紅姓名輸入與紅邊照片
+    var hideInMatch = ['blueNameInput', 'redNameInput', 'blueNameSelect', 'brushTypeSelect', 'blueAvatarPick', 'redAvatarPick'];
+    var hideInBrush = ['blueNameInput', 'redNameInput', 'redAvatarPick'];
+    var showInBrush = ['blueNameSelect', 'brushTypeSelect', 'blueAvatarPick'];
+    hideInMatch.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.setProperty('display', brush ? '' : 'none', 'important');
+    });
+    hideInBrush.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && brush) el.style.setProperty('display', 'none', 'important');
+    });
+    showInBrush.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && brush) el.style.removeProperty('display');
+    });
     refreshAvatarPreviews();
   }
 
@@ -1486,7 +1493,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=39').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=41').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
