@@ -3,14 +3,12 @@
 (function () {
   'use strict';
   var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyj4TyGJjRhlu5U1bTZ_vFF86C80HotK8_3IH5C6LHHPNw6J-chC3sHizVHcvJH6Nsw_Q/exec';
+  // 排行榜只保留刷分賽：無刷／有刷，不再顯示 1.5／2／3 分鐘場次分類。
   var boards = {
-    '90': { title: '1.5分 場次排行榜', pick: function (d) { return d.matchRanks && d.matchRanks['90']; } },
-    '120': { title: '2 分鐘場次排行榜', pick: function (d) { return d.matchRanks && d.matchRanks['120']; } },
-    '180': { title: '3 分鐘場次排行榜', pick: function (d) { return d.matchRanks && d.matchRanks['180']; } },
     'brush-none': { title: '刷分賽無刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['無刷']; } },
     'brush-yes': { title: '刷分賽有刷排行榜', pick: function (d) { return d.brushRanksByType && d.brushRanksByType['有刷']; } }
   };
-  var current = '90', data = null, avatars = {};
+  var current = 'brush-none', data = null, avatars = {};
   var S = window.DroneSecurity;
 
   // HTML 分頁 data-board 寫法不一（brush-無刷／無刷／brushless…）時，
@@ -22,9 +20,7 @@
     if (/無刷|brushless|brush-none|brush_none|none/.test(s)) return 'brush-none';
     if (/有刷|brushed|brush-yes|brush_yes/.test(s)) return 'brush-yes';
     if (/brush|刷/.test(s)) return 'brush-none';
-    if (/90|1\.5/.test(s)) return '90';
-    if (/120|2\s*分/.test(s)) return '120';
-    if (/180|3\s*分/.test(s)) return '180';
+    // 舊連結 ?board=90／120／180 或舊場次分頁一律視為無效，回到預設無刷。
     return null;
   }
 
@@ -45,7 +41,7 @@
     return '<span class="avatar avatar-fallback ' + cls + '">' + S.escapeHtml(String(name || '?').slice(0, 1)) + '</span>';
   }
   function rows() {
-    var list = data ? (boards[current] || boards['90']).pick(data) : null;
+    var list = data ? (boards[current] || boards['brush-none']).pick(data) : null;
     if (!Array.isArray(list)) return [];
     return list.map(function (r) {
       return { rank: S.num(r.rank, 999), name: String(r.name || '').slice(0, 16),
@@ -62,7 +58,7 @@
   }
   function render() {
     var list = rows();
-    document.getElementById('boardTitle').textContent = (boards[current] || boards['90']).title;
+    document.getElementById('boardTitle').textContent = (boards[current] || boards['brush-none']).title;
     document.getElementById('boardCount').textContent = list.length + ' 名選手／隊伍';
     document.getElementById('updatedAt').textContent = '畫面更新 ' + fmt(Date.now());
     document.getElementById('podium').innerHTML = podium(list[1], 2) + podium(list[0], 1) + podium(list[2], 3);
@@ -100,8 +96,9 @@
     var board = normalizeBoard(new URLSearchParams(location.search).get('board'), '');
     if (board) current = board;
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
-      tab.classList.toggle('is-active',
-        normalizeBoard(tab.getAttribute('data-board'), tab.textContent) === current);
+      var boardKey = normalizeBoard(tab.getAttribute('data-board'), tab.textContent);
+      if (!boardKey) { tab.remove(); return; } // 移除舊 1.5／2／3 分鐘場次分頁
+      tab.classList.toggle('is-active', boardKey === current);
       tab.addEventListener('click', function () {
         current = normalizeBoard(tab.getAttribute('data-board'), tab.textContent) || current;
         Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
