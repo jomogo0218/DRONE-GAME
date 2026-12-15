@@ -1,6 +1,6 @@
-/* 舊 UI 相容修補：快取升版 v42 → v43（隨機預錄語音包六種聲音）。
+/* 舊 UI 相容修補：快取升版 v44 → v45（橫直式響應式＋換聲音按鈕；含語音沒變修復：JS/CSS 改 networkFirst，避免舊快取供舊程式）。
    其餘行為與舊版相同，只多預先快取兩個修補檔，確保離線也載得到。 */
-var CACHE = 'drone-score-v43';
+var CACHE = 'drone-score-v45';
 
 var APP_FILES = [
   './',
@@ -54,6 +54,11 @@ self.addEventListener('fetch', function (event) {
   var sameOrigin = url.origin === self.location.origin;
 
   if (event.request.mode === 'navigate') {
+    event.respondWith(networkFirst(event.request));
+    return;
+  }
+
+  if (sameOrigin && /\.(?:js|css|html)$/.test(url.pathname)) {
     event.respondWith(networkFirst(event.request));
     return;
   }
