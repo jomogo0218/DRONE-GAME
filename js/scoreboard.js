@@ -1,4 +1,4 @@
-/* 2026-12-15 語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
+/* 2026-12-15 橫直式響應式＋明顯換聲音按鈕＋快取修補。語音 A+C+E＋隨機預錄語音包：每次開啟隨機選男聲/女聲/卡通/活潑小孩/機器人/低沉男聲之一（原創聲音，不仿特定角色）；全中文播報、進球報比分/結束報勝負/剩1分鐘/點球播報、語速/播報音量/哨音滑桿。含前版：對抗賽不輸入姓名照片，刷分保留。 */
 (function (root) {
   var blueScore = 0;
   var redScore = 0;
@@ -970,12 +970,12 @@
     var brush = mode === 'brush';
     syncNamePhotoVisibility();
     syncNamePlaceholders();
-    document.getElementById('orientGuideBadge').textContent = '請轉成橫向';
-    document.getElementById('orientGuideTitle').textContent = '請將手機轉為橫向螢幕';
+    document.getElementById('orientGuideBadge').textContent = '橫直式皆可';
+    document.getElementById('orientGuideTitle').textContent = '橫式直式都能用';
     document.getElementById('orientGuideText').textContent = brush
       ? '刷球大賽為單人計分，橫式直式皆可，計時 1 分鐘，點畫面即可得分。'
-      : '計分板是左藍右紅。請把手機轉橫，或打開自動旋轉。';
-    document.getElementById('orientGuideActionLabel').textContent = '鎖定橫向全螢幕';
+      : '橫式左藍右紅、直式上藍下紅，兩種都能用。';
+    document.getElementById('orientGuideActionLabel').textContent = '全螢幕';
     var brushBtn = document.getElementById('brushModeBtn');
     if (brushBtn) {
       brushBtn.textContent = brush ? '退出刷球' : '刷球';
@@ -984,7 +984,7 @@
         : 'px-2.5 py-1 rounded-full bg-emerald-500/30 active:scale-95 text-xs text-emerald-100 font-bold border border-emerald-300/35';
     }
     var orientBtn = document.getElementById('orientLockBtn');
-    if (orientBtn) orientBtn.textContent = '⛶ 橫向';
+    if (orientBtn) orientBtn.textContent = '⛶ 全螢幕';
     var blueLabel = document.getElementById('blueTeamLabel');
     if (blueLabel) {
       blueLabel.innerHTML = brush
@@ -1547,14 +1547,9 @@
     var docEl = document.documentElement;
     var request = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
     var pending = request ? request.call(docEl) : Promise.resolve();
-    if (mode === 'brush') {
-      Promise.resolve(pending).then(function () {
-        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
-      }).catch(function () {});
-      return;
-    }
+    // 橫式直式都適用：只進全螢幕，不鎖定方向
     Promise.resolve(pending).then(function () {
-      if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
     }).catch(function () {});
   }
 
@@ -1596,14 +1591,65 @@
     }
   });
 
+
+  function injectResponsiveLayout() {
+    if (document.getElementById('responsiveLayoutStyle')) return;
+    var style = document.createElement('style');
+    style.id = 'responsiveLayoutStyle';
+    style.textContent = [
+      'html,body{height:100dvh!important;max-height:100dvh;overscroll-behavior:none}',
+      '#orientGuideModal{display:none!important}',
+      'main{min-height:0!important}',
+      '.score-num{font-size:clamp(64px,18vmin,180px)!important;line-height:1!important}',
+      '#mainTimer{font-size:clamp(34px,9vmin,64px)!important}',
+      '#centerHud .hud-island{width:min(280px,72vw)!important;padding:12px!important}',
+      '#topChrome{max-width:100vw!important;padding:0 4px;box-sizing:border-box}',
+      '#topChrome header{max-width:96vw!important}',
+      '.player-id-row{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}',
+      '.player-name-input,.player-name-select{max-width:100%;box-sizing:border-box}',
+      /* 直式：上藍下紅 */
+      '@media (orientation:portrait){',
+      ' main{flex-direction:column!important}',
+      ' #blueCourt,#redCourt{flex:1 1 50%!important;width:100%!important;height:auto!important;min-height:0!important;padding:54px 14px 12px!important}',
+      ' #redCourt{padding-top:12px!important;padding-bottom:74px!important}',
+      ' .court-divider{width:100%!important;height:4px!important;top:50%!important;left:0!important;transform:translateY(-50%)}',
+      ' #centerHud .hud-island{width:min(250px,68vw)!important;padding:10px!important}',
+      ' #mainTimer{font-size:clamp(32px,11vw,48px)!important}',
+      ' .score-num{font-size:clamp(56px,20vw,110px)!important}',
+      ' #topChrome{top:4px!important}',
+      ' #brandBar{display:none!important}',
+      ' #voiceChangeBtn{bottom:58px!important;font-size:15px!important;padding:11px 16px!important}',
+      '}',
+      /* 橫式矮螢幕：壓縮 HUD 與頂欄 */
+      '@media (orientation:landscape) and (max-height:500px){',
+      ' #blueCourt,#redCourt{padding:44px 12px 8px!important}',
+      ' #centerHud .hud-island{width:min(230px,44vw)!important;padding:8px!important}',
+      ' #mainTimer{font-size:clamp(28px,10vh,44px)!important}',
+      ' .score-num{font-size:clamp(48px,24vh,120px)!important}',
+      ' #brandBar{display:none!important}',
+      ' #topChrome{top:2px!important}',
+      ' #voiceChangeBtn{bottom:54px!important;font-size:14px!important;padding:9px 14px!important}',
+      ' #voiceSettingsBtn{font-size:13px!important;padding:8px 12px!important}',
+      '}',
+      '@media (max-width:420px){#topChrome header button,#topChrome header a{padding:4px 8px!important;font-size:11px!important}}'
+    ].join('\n');
+    document.head.appendChild(style);
+  }
+
   function injectVoiceSettings() {
     if (document.getElementById('voiceSettingsBtn')) return;
     var btn = document.createElement('button');
-    btn.id = 'voiceSettingsBtn'; btn.type = 'button'; btn.textContent = '🔊 語音';
-    btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9999;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,.85);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:700;font-size:13px';
+    btn.id = 'voiceSettingsBtn'; btn.type = 'button'; btn.textContent = '🔊 語音設定';
+    btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9999;padding:10px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#fff;border:2px solid rgba(255,255,255,.5);font-weight:900;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.45)';
+    var changeBtn = document.createElement('button');
+    changeBtn.id = 'voiceChangeBtn'; changeBtn.type = 'button';
+    changeBtn.style.cssText = 'position:fixed;right:10px;bottom:62px;z-index:9999;padding:12px 18px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#111827;border:2px solid #fde68a;font-weight:900;font-size:16px;box-shadow:0 6px 20px rgba(249,115,22,.55);cursor:pointer';
+    function syncChangeBtn() { changeBtn.textContent = '🔀 換聲音：' + selectedVoicePack.label; }
+    syncChangeBtn();
+    changeBtn.addEventListener('click', function(){ rerollVoicePack(); syncChangeBtn(); sync(); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); }, 300); });
     var panel = document.createElement('div');
     panel.id = 'voiceSettingsPanel';
-    panel.style.cssText = 'position:fixed;right:10px;bottom:56px;z-index:9999;width:250px;padding:12px;border-radius:14px;background:rgba(15,23,42,.95);color:#fff;border:1px solid rgba(255,255,255,.3);display:none;font-size:13px';
+    panel.style.cssText = 'position:fixed;right:10px;bottom:118px;z-index:9999;width:min(280px,calc(100vw - 20px));padding:12px;border-radius:14px;background:rgba(15,23,42,.95);color:#fff;border:1px solid rgba(255,255,255,.3);display:none;font-size:13px';
     function row(label, key, min, max, step) {
       return '<label style="display:block;margin:8px 0">' + label + ' <span id="vs-' + key + '-val"></span>' +
         '<input id="vs-' + key + '" type="range" min="' + min + '" max="' + max + '" step="' + step + '" style="width:100%"></label>';
@@ -1614,7 +1660,7 @@
       '<div style="display:flex;gap:8px;margin-top:10px"><button id="vs-test" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">試聽</button>' +
       '<button id="vs-reroll" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">換聲音</button>' +
       '<button id="vs-reset" type="button" style="flex:1;padding:7px;border-radius:9px;font-weight:800">重設</button></div>';
-    document.body.appendChild(btn); document.body.appendChild(panel);
+    document.body.appendChild(changeBtn); document.body.appendChild(btn); document.body.appendChild(panel);
     function sync() {
       var cur = document.getElementById('vs-current');
       if (cur) cur.textContent = '目前聲音：' + selectedVoicePack.label + '（每次開啟隨機）';
@@ -1632,13 +1678,22 @@
     });
     btn.addEventListener('click', function(){ panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; sync(); });
     document.getElementById('vs-test').addEventListener('click', function(){ getAudioCtx(); soundWhistle(false); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽，藍方進球，比數三比二'); }, 500); });
-    document.getElementById('vs-reroll').addEventListener('click', function(){ rerollVoicePack(); sync(); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽'); }, 300); });
+    document.getElementById('vs-reroll').addEventListener('click', function(){ rerollVoicePack(); syncChangeBtn(); sync(); setTimeout(function(){ speakParts(['test','blueGoal','scoreRatio','n3','ratio','n2'], null, '語音試聽'); }, 300); });
     document.getElementById('vs-reset').addEventListener('click', function(){ voiceSettings = { rate:1, voiceVolume:1, whistleVolume:1, whistleLength:1 }; saveVoiceSettings(); sync(); });
     sync();
   }
 
   function init() {
     loadVoicePack();
+    if (root.navigator && root.navigator.serviceWorker) {
+      root.navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.update(); }).catch(function () {});
+      var reloadedForSW = false;
+      root.navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (reloadedForSW) return; reloadedForSW = true;
+        try { if (!root.sessionStorage.getItem('chsh-sw-reloaded-v45')) { root.sessionStorage.setItem('chsh-sw-reloaded-v45','1'); root.location.reload(); } } catch (e) {}
+      });
+    }
+    injectResponsiveLayout();
     injectVoiceSettings();
     loadScoreRecords();
     loadNames();
@@ -1662,7 +1717,7 @@
 
     if ('serviceWorker' in navigator) {
       root.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=43').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=45').then(function (reg) {
           if (reg && reg.update) reg.update();
         }).catch(function () {});
       });
