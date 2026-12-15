@@ -67,3 +67,18 @@ input::placeholder{color:#8ea6d6}label{font-size:13px;color:#b9c9ec;font-weight:
 .actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:22px}
 .foot{text-align:center;color:#7f93bd;font-size:13px;margin-top:20px;line-height:1.7}
 @media(max-width:680px){.teams{grid-template-columns:1fr 1fr}.vs{display:none}.grid2,.grid3{grid-template-columns:1fr}.podium{gap:8px}.avatar-lg{width:60px;height:60px}.place-1 .avatar-lg{width:76px;height:76px}.row{grid-template-columns:50px 1fr auto}.score{font-size:26px}}
+/* rank logo: CHSH + lightning current */
+.logo-wrap{position:relative;width:min(620px,92vw);margin:2px auto 10px;padding:6px 34px 14px}
+.logo-electric{position:relative;line-height:0}
+.logo-electric img{width:100%;height:auto;display:block;filter:drop-shadow(0 0 10px #38bdf899) drop-shadow(0 0 26px #2563eb66)}
+.logo-electric::before{content:"";position:absolute;inset:0;background:url(../assets/logo-chsh.png) center/contain no-repeat;filter:blur(14px);opacity:.45;animation:logo-glow 2.2s ease-in-out infinite}
+.logo-electric::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 34%,#38bdf800 42%,#7dd3fc 47%,#fff 50%,#facc15 53%,#f59e0b00 62%,transparent 68%);background-size:260% 100%;-webkit-mask:url(../assets/logo-chsh.png) center/contain no-repeat;mask:url(../assets/logo-chsh.png) center/contain no-repeat;mix-blend-mode:screen;animation:electric-sweep 2.6s linear infinite}
+.logo-wrap::after{content:"";position:absolute;left:8%;right:8%;bottom:0;height:2px;border-radius:99px;background:linear-gradient(90deg,transparent,#38bdf8,#fff,#facc15,#38bdf8,transparent);background-size:220% 100%;box-shadow:0 0 14px #38bdf8,0 0 28px #facc1566;animation:electric-sweep 1.9s linear infinite}
+.bolt{position:absolute;top:34%;width:30px;height:92px;z-index:2;background:linear-gradient(180deg,#fff7cc,#facc15 45%,#38bdf8);clip-path:polygon(58% 0,100% 0,62% 38%,92% 38%,28% 100%,42% 55%,8% 55%);filter:drop-shadow(0 0 8px #facc15) drop-shadow(0 0 18px #38bdf8);animation:bolt-flicker 1.7s steps(1,end) infinite}
+.bolt-left{left:0;transform:rotate(-10deg)}
+.bolt-right{right:0;transform:scaleX(-1) rotate(-10deg);animation-delay:.85s}
+@keyframes electric-sweep{from{background-position:130% 0}to{background-position:-130% 0}}
+@keyframes logo-glow{50%{opacity:.75}}
+@keyframes bolt-flicker{0%,100%{opacity:1}8%{opacity:.25}14%{opacity:1}42%{opacity:.55}48%{opacity:1}76%{opacity:.35}82%{opacity:1}}
+@media(max-width:560px){.logo-wrap{padding:2px 18px 12px}.bolt{width:18px;height:58px;top:38%}.hero{padding-top:14px}}
+@media(prefers-reduced-motion:reduce){.logo-electric::before,.logo-electric::after,.logo-wrap::after,.bolt{animation:none}}
