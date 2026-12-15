@@ -1,4 +1,7 @@
-var CACHE = 'drone-score-v33';
+/* 舊 UI 相容修補：快取升版 v33 → v38（v34–v37 曾用於修復版／回復部署，避免撞號；v38 含只留刷分排行榜）。
+   其餘行為與舊版相同，只多預先快取兩個修補檔，確保離線也載得到。 */
+var CACHE = 'drone-score-v38';
+
 var APP_FILES = [
   './',
   './index.html',
@@ -6,7 +9,9 @@ var APP_FILES = [
   './css/scoreboard.css',
   './css/rank.css',
   './js/roster.js',
+  './js/security.js',
   './js/scoreboard.js',
+  './js/old-ui-compat.js',
   './js/rank.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
