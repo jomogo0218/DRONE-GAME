@@ -47,8 +47,8 @@ test('index.html 倒數提示為中文，沒有 Ready／英文報數', () => {
   assert.match(html, /先念「預備」，再從 5 倒數，結束後鳴哨/);
 });
 
-test('sw.js 快取升版為 drone-score-v51', () => {
-  assert.match(sw, /var CACHE = 'drone-score-v51';/);
+test('sw.js 快取升版為 drone-score-v52', () => {
+  assert.match(sw, /var CACHE = 'drone-score-v52';/);
 });
 
 test('六個中文語音檔都存在', () => {
@@ -58,4 +58,18 @@ test('六個中文語音檔都存在', () => {
   });
 });
 
+
+// 版面修正檢查
+const css = read('css/scoreboard.css');
+test('沒有語音／換聲音按鈕', () => {
+  assert.doesNotMatch(sb, /voiceSettingsBtn|injectVoiceSettings|id = 'voiceSettingsPanel'/);
+  assert.doesNotMatch(html, /voiceSettingsBtn|換聲/);
+});
+test('語音固定為女聲，不再隨機', () => {
+  assert.match(sb, /x\.id === 'female'/);
+  assert.doesNotMatch(sb, /selectedVoicePack = VOICE_PACKS\[Math\.floor/);
+});
+test('紀錄視窗層級高於底部功能列', () => {
+  assert.match(sb, /#recordModal\{z-index:10050/);
+});
 if (failed) { console.error(failed + ' failed'); process.exit(1); }
