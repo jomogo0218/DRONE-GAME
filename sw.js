@@ -1,6 +1,6 @@
-/* 資安修補：快取升版 v49 → v50（紀錄分數欄位數字檢查、escapeHtml 補單引號）。
+/* 資安修補：快取升版 v50 → v51（語音修正：純中文、iOS 解鎖與 audio 備援）。
    其餘行為與 v49 相同（下方功能面板避瀏海、JS/CSS networkFirst）。 */
-var CACHE = 'drone-score-v50';
+var CACHE = 'drone-score-v51';
 
 var APP_FILES = [
   './',

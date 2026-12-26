@@ -31,7 +31,6 @@
   var countdownSec = 5;
   var audioContext = null;
   var chineseVoice = null;
-  var englishVoice = null;
   var COUNT_WORDS = {
     10: '十', 9: '九', 8: '八', 7: '七', 6: '六',
     5: '五', 4: '四', 3: '三', 2: '二', 1: '一'
@@ -44,7 +43,14 @@
       ['rate','voiceVolume','whistleVolume','whistleLength'].forEach(function(k){
         var v = Number(raw[k]); if (isFinite(v) && v > 0) voiceSettings[k] = v;
       });
+      voiceSettings.voiceVolume = clampVoiceVolume(voiceSettings.voiceVolume);
     } catch(e) {}
+  }
+  /* 播報音量限制在 0.1～1.5；壞值一律回到預設 1 */
+  function clampVoiceVolume(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return 1;
+    return Math.min(1.5, Math.max(0.1, n));
   }
   function saveVoiceSettings() {
     try { root.localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(voiceSettings)); } catch(e) {}
@@ -79,36 +85,231 @@
   ];
   var VOICE_MANIFEST = {"male":{"mode90":[0.0,1.355],"mode120":[1.355,1.404],"mode180":[2.759,1.504],"brushMode":[4.262,2.187],"ready":[6.45,0.481],"start":[6.931,0.726],"continue":[7.657,0.65],"blue":[8.307,0.8],"red":[9.107,0.666],"pause":[9.773,0.692],"remain60":[10.465,1.481],"remain30":[11.946,1.402],"timeUp":[13.348,0.99],"land":[14.338,2.263],"enterPenalty":[16.602,1.579],"penaltyFinal":[18.18,1.273],"blueGoal":[19.454,1.517],"redGoal":[20.97,1.281],"blueDeduct":[22.252,1.415],"redDeduct":[23.666,1.449],"goal":[25.116,0.925],"deduct":[26.041,0.634],"current":[26.676,0.699],"currentBlue":[27.374,1.45],"ratio":[28.825,0.446],"ball":[29.27,0.576],"brushEnd":[29.847,2.079],"blueWin":[31.925,1.098],"redWin":[33.024,1.099],"tie":[34.122,0.567],"penaltyBallEnd":[34.689,1.207],"ordinal":[35.896,0.466],"test":[36.363,1.341],"scoreRatio":[37.704,0.539],"n0":[38.242,0.554],"n1":[38.797,0.214],"n2":[39.011,0.313],"n3":[39.324,0.517],"n4":[39.841,0.436],"n5":[40.277,0.501],"n6":[40.778,0.336],"n7":[41.114,0.407],"n8":[41.521,0.478],"n9":[41.999,0.559],"n10":[42.558,0.533],"n20":[43.091,1.366],"n30":[44.457,0.814],"n40":[45.271,0.721],"n50":[45.992,0.722],"n60":[46.713,0.816],"n70":[47.53,0.715],"n80":[48.245,0.736],"n90":[48.981,0.898],"n100":[49.879,0.633]},"female":{"mode90":[0.0,1.47],"mode120":[1.47,1.281],"mode180":[2.751,1.864],"brushMode":[4.614,2.269],"ready":[6.883,0.434],"start":[7.317,0.736],"continue":[8.054,0.651],"blue":[8.705,0.867],"red":[9.572,0.754],"pause":[10.326,0.805],"remain60":[11.131,1.627],"remain30":[12.758,1.509],"timeUp":[14.267,1.229],"land":[15.495,2.353],"enterPenalty":[17.849,1.618],"penaltyFinal":[19.466,1.367],"blueGoal":[20.834,1.434],"redGoal":[22.267,1.46],"blueDeduct":[23.727,1.3],"redDeduct":[25.027,1.253],"goal":[26.28,0.847],"deduct":[27.128,0.664],"current":[27.791,0.806],"currentBlue":[28.597,1.706],"ratio":[30.304,0.403],"ball":[30.707,0.658],"brushEnd":[31.365,2.199],"blueWin":[33.564,1.3],"redWin":[34.864,1.323],"tie":[36.187,1.065],"penaltyBallEnd":[37.252,1.027],"ordinal":[38.278,0.67],"test":[38.949,1.5],"scoreRatio":[40.448,0.705],"n0":[41.153,0.613],"n1":[41.766,0.373],"n2":[42.139,0.249],"n3":[42.388,0.615],"n4":[43.002,0.471],"n5":[43.473,0.438],"n6":[43.911,0.341],"n7":[44.252,0.504],"n8":[44.756,0.361],"n9":[45.117,0.46],"n10":[45.577,0.627],"n20":[46.205,0.722],"n30":[46.926,0.897],"n40":[47.823,0.875],"n50":[48.698,0.692],"n60":[49.39,0.823],"n70":[50.213,0.767],"n80":[50.98,0.659],"n90":[51.639,0.86],"n100":[52.499,0.535]},"cartoon":{"mode90":[0.0,1.281],"mode120":[1.281,1.62],"mode180":[2.9,1.443],"brushMode":[4.343,2.388],"ready":[6.732,0.744],"start":[7.475,0.739],"continue":[8.215,0.566],"blue":[8.781,0.828],"red":[9.609,0.767],"pause":[10.376,0.754],"remain60":[11.13,1.592],"remain30":[12.721,1.63],"timeUp":[14.351,1.025],"land":[15.376,2.352],"enterPenalty":[17.728,1.47],"penaltyFinal":[19.199,1.341],"blueGoal":[20.54,1.556],"redGoal":[22.096,1.446],"blueDeduct":[23.543,1.491],"redDeduct":[25.033,1.388],"goal":[26.421,0.81],"deduct":[27.231,0.791],"current":[28.022,0.867],"currentBlue":[28.889,1.663],"ratio":[30.553,0.437],"ball":[30.99,0.554],"brushEnd":[31.544,2.503],"blueWin":[34.047,1.231],"redWin":[35.278,1.172],"tie":[36.45,0.721],"penaltyBallEnd":[37.171,1.296],"ordinal":[38.467,0.666],"test":[39.133,1.406],"scoreRatio":[40.539,0.722],"n0":[41.261,0.563],"n1":[41.824,0.563],"n2":[42.387,0.45],"n3":[42.837,0.492],"n4":[43.329,0.483],"n5":[43.812,0.429],"n6":[44.241,0.424],"n7":[44.665,0.638],"n8":[45.303,0.523],"n9":[45.827,0.493],"n10":[46.32,0.584],"n20":[46.904,0.701],"n30":[47.605,0.864],"n40":[48.469,0.685],"n50":[49.154,0.728],"n60":[49.882,0.84],"n70":[50.721,0.774],"n80":[51.495,0.673],"n90":[52.168,0.809],"n100":[52.978,0.665]},"kid":{"mode90":[0.0,1.296],"mode120":[1.296,1.64],"mode180":[2.935,1.837],"brushMode":[4.772,2.336],"ready":[7.109,0.565],"start":[7.674,0.768],"continue":[8.442,0.754],"blue":[9.196,0.79],"red":[9.986,0.732],"pause":[10.718,0.739],"remain60":[11.457,1.32],"remain30":[12.777,1.575],"timeUp":[14.352,1.016],"land":[15.368,2.564],"enterPenalty":[17.932,1.529],"penaltyFinal":[19.462,1.298],"blueGoal":[20.759,1.621],"redGoal":[22.381,1.393],"blueDeduct":[23.774,1.332],"redDeduct":[25.106,1.493],"goal":[26.599,0.81],"deduct":[27.409,0.918],"current":[28.327,0.778],"currentBlue":[29.105,1.422],"ratio":[30.528,0.413],"ball":[30.941,0.578],"brushEnd":[31.519,2.05],"blueWin":[33.568,1.409],"redWin":[34.977,1.207],"tie":[36.184,0.939],"penaltyBallEnd":[37.123,1.603],"ordinal":[38.726,0.326],"test":[39.052,1.288],"scoreRatio":[40.341,0.651],"n0":[40.992,0.561],"n1":[41.553,0.3],"n2":[41.853,0.321],"n3":[42.174,0.484],"n4":[42.658,0.405],"n5":[43.063,0.475],"n6":[43.538,0.433],"n7":[43.97,0.45],"n8":[44.42,0.308],"n9":[44.728,0.547],"n10":[45.276,0.546],"n20":[45.821,0.681],"n30":[46.502,0.794],"n40":[47.296,0.883],"n50":[48.179,0.623],"n60":[48.802,0.893],"n70":[49.695,0.927],"n80":[50.622,0.729],"n90":[51.351,0.929],"n100":[52.28,0.647]},"robot":{"mode90":[0.0,1.525],"mode120":[1.525,1.433],"mode180":[2.958,1.419],"brushMode":[4.377,2.325],"ready":[6.702,0.614],"start":[7.316,0.713],"continue":[8.029,0.672],"blue":[8.701,0.797],"red":[9.499,0.685],"pause":[10.184,0.783],"remain60":[10.967,1.372],"remain30":[12.34,1.481],"timeUp":[13.821,0.933],"land":[14.754,2.497],"enterPenalty":[17.251,1.289],"penaltyFinal":[18.539,1.22],"blueGoal":[19.759,1.594],"redGoal":[21.353,1.263],"blueDeduct":[22.615,1.46],"redDeduct":[24.076,1.225],"goal":[25.301,0.786],"deduct":[26.087,0.663],"current":[26.749,0.738],"currentBlue":[27.488,1.551],"ratio":[29.039,0.464],"ball":[29.504,0.536],"brushEnd":[30.039,2.314],"blueWin":[32.354,1.321],"redWin":[33.675,1.3],"tie":[34.976,0.94],"penaltyBallEnd":[35.916,1.185],"ordinal":[37.101,0.284],"test":[37.384,1.338],"scoreRatio":[38.722,0.75],"n0":[39.471,0.503],"n1":[39.975,0.279],"n2":[40.254,0.301],"n3":[40.555,0.524],"n4":[41.079,0.39],"n5":[41.469,0.454],"n6":[41.923,0.381],"n7":[42.304,0.398],"n8":[42.702,0.346],"n9":[43.048,0.493],"n10":[43.541,0.518],"n20":[44.059,0.652],"n30":[44.711,0.779],"n40":[45.49,0.822],"n50":[46.311,0.735],"n60":[47.047,0.826],"n70":[47.872,0.771],"n80":[48.644,0.782],"n90":[49.425,0.736],"n100":[50.161,0.717]},"deep":{"mode90":[0.0,1.338],"mode120":[1.338,1.523],"mode180":[2.861,1.54],"brushMode":[4.402,2.278],"ready":[6.679,0.505],"start":[7.184,0.758],"continue":[7.941,0.555],"blue":[8.497,0.771],"red":[9.268,0.66],"pause":[9.928,0.674],"remain60":[10.601,1.234],"remain30":[11.835,1.23],"timeUp":[13.066,1.008],"land":[14.073,2.171],"enterPenalty":[16.245,1.283],"penaltyFinal":[17.528,1.209],"blueGoal":[18.736,1.487],"redGoal":[20.223,1.363],"blueDeduct":[21.586,1.41],"redDeduct":[22.996,1.141],"goal":[24.137,0.681],"deduct":[24.818,0.675],"current":[25.493,0.803],"currentBlue":[26.297,1.518],"ratio":[27.815,0.327],"ball":[28.142,0.604],"brushEnd":[28.746,2.083],"blueWin":[30.829,1.197],"redWin":[32.025,1.176],"tie":[33.202,0.557],"penaltyBallEnd":[33.758,1.108],"ordinal":[34.867,0.345],"test":[35.211,1.051],"scoreRatio":[36.262,0.657],"n0":[36.919,0.449],"n1":[37.367,0.282],"n2":[37.649,0.37],"n3":[38.019,0.471],"n4":[38.49,0.439],"n5":[38.929,0.435],"n6":[39.364,0.358],"n7":[39.722,0.425],"n8":[40.147,0.337],"n9":[40.484,0.504],"n10":[40.987,0.598],"n20":[41.585,0.666],"n30":[42.251,0.743],"n40":[42.994,0.672],"n50":[43.666,0.701],"n60":[44.366,0.694],"n70":[45.06,0.784],"n80":[45.844,0.735],"n90":[46.579,0.721],"n100":[47.3,0.536]}};
   var selectedVoicePack = VOICE_PACKS[Math.floor(Math.random() * VOICE_PACKS.length)];
-  var voiceBufferPromise = null;
-  var voiceBuffer = null;
+  var voiceRawCache = {};      // pack.id -> 原始 ArrayBuffer（保留原檔，解碼時一律用複本）
+  var voiceRawPromises = {};   // pack.id -> 下載中的 Promise
+  var voiceDecodedCache = {};  // pack.id -> 已解碼 AudioBuffer
+  var voiceDecodePromises = {};
+  var voiceBuffer = null;      // 目前語音包已解碼的 AudioBuffer
   var voiceSources = [];
   var voicePlayToken = 0;
+  var htmlVoiceEl = null;
+  var htmlVoiceTimers = [];
+  var audioGestureSeen = false;
 
-  function loadVoicePack() {
-    if (voiceBuffer) return Promise.resolve(voiceBuffer);
-    if (voiceBufferPromise) return voiceBufferPromise;
-    var pack = selectedVoicePack;
-    voiceBufferPromise = fetch(pack.file).then(function (r) {
+  /* 先把 MP3 原始資料抓下來快取；與 AudioContext 狀態無關，頁面載入就能做 */
+  function fetchVoiceRaw(pack) {
+    if (voiceRawCache[pack.id]) return Promise.resolve(voiceRawCache[pack.id]);
+    if (voiceRawPromises[pack.id]) return voiceRawPromises[pack.id];
+    voiceRawPromises[pack.id] = fetch(pack.file).then(function (r) {
       if (!r.ok) throw new Error('voice fetch ' + r.status);
       return r.arrayBuffer();
     }).then(function (buf) {
-      var ctx = getAudioCtx();
-      return new Promise(function (resolve, reject) {
-        var done = ctx.decodeAudioData(buf, resolve, reject);
-        if (done && done.then) done.then(resolve, reject);
-      });
-    }).then(function (decoded) {
-      if (pack === selectedVoicePack) voiceBuffer = decoded;
-      return decoded;
-    }).catch(function () { voiceBufferPromise = null; return null; });
-    return voiceBufferPromise;
+      voiceRawCache[pack.id] = buf;
+      delete voiceRawPromises[pack.id];
+      return buf;
+    }).catch(function () {
+      delete voiceRawPromises[pack.id];
+      return null;
+    });
+    return voiceRawPromises[pack.id];
   }
+
+  /* decodeAudioData 會把傳入的 ArrayBuffer 轉走（detach），所以每次都解碼一份複本；
+     同時相容 callback 與 Promise 兩種寫法，只結算一次，並加上逾時避免卡住。 */
+  function decodeVoiceData(ctx, raw) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () { finish(null); }, 3000);
+      function finish(v) { if (settled) return; settled = true; clearTimeout(timer); resolve(v || null); }
+      try {
+        var copy = raw.slice(0);
+        var ret = ctx.decodeAudioData(copy, function (d) { finish(d); }, function () { finish(null); });
+        if (ret && typeof ret.then === 'function') ret.then(function (d) { finish(d); }, function () { finish(null); });
+      } catch (e) { finish(null); }
+    });
+  }
+
+  function decodeVoicePack(pack) {
+    if (voiceDecodedCache[pack.id]) return Promise.resolve(voiceDecodedCache[pack.id]);
+    if (voiceDecodePromises[pack.id]) return voiceDecodePromises[pack.id];
+    var ctx = audioContext;
+    // iOS Safari 在 AudioContext 尚未解鎖（suspended）時解碼可能一直不回來，等解鎖後再解碼
+    if (!ctx || ctx.state !== 'running') return fetchVoiceRaw(pack).then(function () { return null; });
+    voiceDecodePromises[pack.id] = fetchVoiceRaw(pack).then(function (raw) {
+      if (!raw) return null;
+      if (ctx.state !== 'running') return null;
+      return decodeVoiceData(ctx, raw);
+    }).then(function (decoded) {
+      delete voiceDecodePromises[pack.id];
+      if (decoded) {
+        voiceDecodedCache[pack.id] = decoded;
+        if (pack === selectedVoicePack) voiceBuffer = decoded;
+      }
+      return decoded || null;
+    }).catch(function () { delete voiceDecodePromises[pack.id]; return null; });
+    return voiceDecodePromises[pack.id];
+  }
+
+  function loadVoicePack() {
+    var pack = selectedVoicePack;
+    if (voiceDecodedCache[pack.id]) { voiceBuffer = voiceDecodedCache[pack.id]; return Promise.resolve(voiceBuffer); }
+    fetchVoiceRaw(pack);
+    return decodeVoicePack(pack);
+  }
+
+  /* 直接用網址播放時，若伺服器不支援 Range（GitHub Pages 實測回 200），
+     <audio> 無法跳到片段位置（seekable 為 0），所以改用已下載的資料做成 Blob 網址。 */
+  var voiceBlobUrls = {};
+  function voiceBlobUrl(pack) {
+    var raw = voiceRawCache[pack.id];
+    if (!raw) return null;
+    if (!voiceBlobUrls[pack.id]) {
+      try { voiceBlobUrls[pack.id] = URL.createObjectURL(new Blob([raw], { type: 'audio/mpeg' })); } catch (e) { return null; }
+    }
+    return voiceBlobUrls[pack.id];
+  }
+  function setHtmlVoiceSrc(el, pack) {
+    var url = voiceBlobUrl(pack) || pack.file;
+    if (el.__pack === pack.id && el.__src === url) return;
+    el.__pack = pack.id;
+    el.__src = url;
+    el.src = url;
+    try { el.load(); } catch (e) {}
+  }
+  function getHtmlVoiceEl() {
+    if (htmlVoiceEl) return htmlVoiceEl;
+    try {
+      htmlVoiceEl = new Audio();
+      htmlVoiceEl.preload = 'auto';
+      htmlVoiceEl.setAttribute('playsinline', '');
+    } catch (e) { htmlVoiceEl = null; }
+    return htmlVoiceEl;
+  }
+
+  /* 在使用者點擊當下先「靜音播一下」<audio>，之後非點擊時機（倒數每秒）也能用 <audio> 播放 */
+  function primeHtmlVoice() {
+    var el = getHtmlVoiceEl();
+    if (!el || el.__primed) return;
+    try {
+      if (!el.getAttribute('src')) setHtmlVoiceSrc(el, selectedVoicePack);
+      el.muted = true;
+      var p = el.play();
+      var done = function () {
+        el.__primed = true;
+        // 若正式播報已接手（muted 已關），不要把它暫停
+        if (!el.muted) return;
+        try { el.pause(); } catch (e) {}
+        el.muted = false;
+      };
+      if (p && p.then) p.then(done, function () { el.muted = false; }); else done();
+    } catch (e) { try { el.muted = false; } catch (e2) {} }
+  }
+
+  function stopHtmlVoice() {
+    htmlVoiceTimers.forEach(function (t) { clearTimeout(t); });
+    htmlVoiceTimers = [];
+    if (htmlVoiceEl) { try { htmlVoiceEl.pause(); } catch (e) {} }
+  }
+
   function stopVoiceClips() {
     voicePlayToken += 1;
     voiceSources.forEach(function (src) { try { src.stop(); } catch (e) {} });
     voiceSources = [];
+    stopHtmlVoice();
     if (root.speechSynthesis) root.speechSynthesis.cancel();
   }
+
+  function playDecodedSeq(buffer, segs, opts, token) {
+    try {
+      var ctx = audioContext;
+      if (!ctx || ctx.state !== 'running') return false;
+      var rate = (opts.rateFactor || 1.05) * voiceSettings.rate;
+      var when = ctx.currentTime + 0.03;
+      var sources = [];
+      segs.forEach(function (seg, i) {
+        var src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = rate;
+        var gain = ctx.createGain();
+        gain.gain.value = clampVoiceVolume(voiceSettings.voiceVolume);
+        src.connect(gain); gain.connect(ctx.destination);
+        src.start(when, seg[0], seg[1]);
+        sources.push(src);
+        when += seg[1] / rate + ((opts.gapMs == null ? 60 : opts.gapMs) / 1000);
+        if (i === segs.length - 1) {
+          src.onended = function () {
+            if (token === voicePlayToken && opts.onDone) opts.onDone();
+          };
+        }
+      });
+      voiceSources = sources;
+      if (opts.onStart) opts.onStart();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* 備援：Web Audio 不可用或尚未解碼時，用 <audio> 依片段時間表播放預錄中文語音 */
+  function playHtmlVoiceSeq(pack, segs, opts, token, allowTts) {
+    var el = getHtmlVoiceEl();
+    function giveUp() {
+      if (token !== voicePlayToken) return;
+      if (allowTts && opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
+      if (opts.onStart) opts.onStart();
+      if (opts.onDone) htmlVoiceTimers.push(setTimeout(opts.onDone, 600));
+    }
+    if (!el) { giveUp(); return; }
+    if (!voiceRawCache[pack.id]) {
+      fetchVoiceRaw(pack).then(function () {
+        if (token !== voicePlayToken) return;
+        if (!voiceRawCache[pack.id]) { giveUp(); return; }
+        playHtmlVoiceSeq(pack, segs, opts, token, allowTts);
+      });
+      return;
+    }
+    setHtmlVoiceSrc(el, pack);
+    el.muted = false;
+    var rate = (opts.rateFactor || 1.05) * voiceSettings.rate;
+    if (!isFinite(rate) || rate <= 0) rate = 1;
+    try { el.playbackRate = rate; } catch (e) {}
+    try { el.volume = Math.min(1, clampVoiceVolume(voiceSettings.voiceVolume)); } catch (e) {}
+    var gap = opts.gapMs == null ? 60 : opts.gapMs;
+    var index = 0;
+    var started = false;
+    function playNext() {
+      if (token !== voicePlayToken) return;
+      if (index >= segs.length) { if (opts.onDone) opts.onDone(); return; }
+      var seg = segs[index++];
+      var begin = function () {
+        if (token !== voicePlayToken) return;
+        try { el.currentTime = seg[0]; } catch (e) {}
+        var p;
+        try { p = el.play(); } catch (e) { giveUp(); return; }
+        var ok = function () {
+          if (token !== voicePlayToken) { try { el.pause(); } catch (e) {} return; }
+          if (!started) { started = true; if (opts.onStart) opts.onStart(); }
+          htmlVoiceTimers.push(setTimeout(function () {
+            if (token !== voicePlayToken) return;
+            try { el.pause(); } catch (e) {}
+            htmlVoiceTimers.push(setTimeout(playNext, gap));
+          }, Math.max(80, seg[1] / rate * 1000)));
+        };
+        if (p && p.then) p.then(ok, function () { if (!started) giveUp(); }); else ok();
+      };
+      if (el.readyState >= 1) { begin(); return; }
+      var onMeta = function () { el.removeEventListener('loadedmetadata', onMeta); begin(); };
+      el.addEventListener('loadedmetadata', onMeta);
+      htmlVoiceTimers.push(setTimeout(function () {
+        if (!started && token === voicePlayToken && el.readyState < 1) {
+          el.removeEventListener('loadedmetadata', onMeta);
+          giveUp();
+        }
+      }, 2500));
+    }
+    playNext();
+  }
+
   function numberParts(n) {
     n = Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
     if (n <= 10 || n === 100) return ['n' + n];
@@ -127,7 +328,8 @@
   function playClipSeq(parts, opts) {
     opts = opts || {};
     var token = ++voicePlayToken;
-    var manifest = VOICE_MANIFEST[selectedVoicePack.id] || {};
+    var pack = selectedVoicePack;
+    var manifest = VOICE_MANIFEST[pack.id] || {};
     var segs = (parts || []).map(function (k) { return manifest[k]; }).filter(Boolean);
     if (!segs.length) {
       if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
@@ -135,43 +337,26 @@
       if (opts.onDone) opts.onDone();
       return;
     }
-    Promise.all([loadVoicePack(), unlockAudio()]).then(function (res) { var buffer = res[0];
-      if (token !== voicePlayToken) return;
-      if (!buffer) {
-        if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
-        if (opts.onStart) opts.onStart();
-        if (opts.onDone) setTimeout(opts.onDone, 600);
-        return;
-      }
-      try {
-        var ctx = getAudioCtx();
-        var rate = (opts.rateFactor || 1.05) * voiceSettings.rate;
-        var when = ctx.currentTime + 0.03;
-        var sources = [];
-        segs.forEach(function (seg, i) {
-          var src = ctx.createBufferSource();
-          src.buffer = buffer;
-          src.playbackRate.value = rate;
-          var gain = ctx.createGain();
-          gain.gain.value = voiceSettings.voiceVolume;
-          src.connect(gain); gain.connect(ctx.destination);
-          src.start(when, seg[0], seg[1]);
-          sources.push(src);
-          when += seg[1] / rate + ((opts.gapMs == null ? 60 : opts.gapMs) / 1000);
-          if (i === segs.length - 1) {
-            src.onended = function () {
-              if (token === voicePlayToken && opts.onDone) opts.onDone();
-            };
-          }
-        });
-        voiceSources = sources;
-        if (opts.onStart) opts.onStart();
-      } catch (e) {
-        if (opts.fallbackText) speakDeviceText(opts.fallbackText, opts.rateFactor);
-        if (opts.onStart) opts.onStart();
-        if (opts.onDone) setTimeout(opts.onDone, 600);
-      }
-    });
+    var ctx = audioContext;
+    var decoded = voiceDecodedCache[pack.id];
+    if (decoded && ctx && ctx.state === 'running') {
+      if (playDecodedSeq(decoded, segs, opts, token)) return;
+    }
+    // 尚未解碼：先嘗試解鎖並在短時間內解碼；來不及就直接用 <audio> 播預錄中文，
+    // 不再等下載／解碼完成（舊版會被下一秒倒數的新 token 取消，聽起來整段沒聲音）。
+    fetchVoiceRaw(pack);
+    var unlockP = unlockAudio();
+    var decided = false;
+    function decide() {
+      if (decided || token !== voicePlayToken) return;
+      decided = true;
+      var c = audioContext;
+      var d = voiceDecodedCache[pack.id];
+      if (d && c && c.state === 'running' && playDecodedSeq(d, segs, opts, token)) return;
+      playHtmlVoiceSeq(pack, segs, opts, token, true);
+    }
+    Promise.resolve(unlockP).then(function () { return decodeVoicePack(pack); }).then(decide, decide);
+    setTimeout(decide, 180);
   }
   function speakParts(parts, freq, fallbackText) {
     if (freq) playBeep(freq);
@@ -181,8 +366,10 @@
   function rerollVoicePack() {
     var others = VOICE_PACKS.filter(function (x) { return x !== selectedVoicePack; });
     selectedVoicePack = others[Math.floor(Math.random() * others.length)];
-    voiceBuffer = null; voiceBufferPromise = null;
+    voiceBuffer = voiceDecodedCache[selectedVoicePack.id] || null;
     loadVoicePack();
+    var el = getHtmlVoiceEl();
+    if (el) { fetchVoiceRaw(selectedVoicePack).then(function () { try { setHtmlVoiceSrc(el, selectedVoicePack); } catch (e) {} }); }
     return selectedVoicePack;
   }
 
@@ -718,7 +905,6 @@
     chineseVoice = chinese.find(function (voice) {
       return /zh-tw|zh-hant-tw/i.test(voice.lang) || /hanhan|hsiao|yating|台灣|臺灣|taiwan/i.test(voice.name);
     }) || null;
-    englishVoice = null;
   }
 
   function playBeep(freq) {
@@ -745,7 +931,7 @@
     '剩一分鐘':'remain60','剩三十秒':'remain30','時間到':'timeUp','進入點球':'enterPenalty',
     '五':'n5','四':'n4','三':'n3','二':'n2','一':'n1','六':'n6','七':'n7','八':'n8','九':'n9','十':'n10'
   };
-  function speakText(text, freq, lang) {
+  function speakText(text, freq) {
     if (FIXED_CLIPS[text]) { speakParts([FIXED_CLIPS[text]], freq, text); return; }
     if (freq) playBeep(freq);
     stopVoiceClips();
@@ -758,13 +944,12 @@
       var utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'zh-TW';
       utter.rate = (rateFactor || 1.05) * voiceSettings.rate;
-      utter.volume = voiceSettings.voiceVolume;
+      utter.volume = Math.min(1, clampVoiceVolume(voiceSettings.voiceVolume));
       if (chineseVoice) utter.voice = chineseVoice;
       root.speechSynthesis.cancel();
-      setTimeout(function () {
-        root.speechSynthesis.resume();
-        root.speechSynthesis.speak(utter);
-      }, 40);
+      // 直接在呼叫當下 speak，不再延遲 40ms，避免 iOS Safari 視為非使用者操作而靜音
+      try { root.speechSynthesis.resume(); } catch (e) {}
+      root.speechSynthesis.speak(utter);
     } catch (err) {}
   }
 
@@ -833,7 +1018,9 @@
     var Ctx = root.AudioContext || root.webkitAudioContext;
     if (!Ctx) return null;
     if (!audioContext) audioContext = new Ctx();
-    if (audioContext.state === 'suspended') audioContext.resume();
+    if (audioContext.state === 'suspended' || audioContext.state === 'interrupted') {
+      try { audioContext.resume(); } catch (e) {}
+    }
     return audioContext;
   }
 
@@ -845,10 +1032,40 @@
       var src = ctx.createBufferSource();
       src.buffer = silent; src.connect(ctx.destination); src.start(0);
     } catch (e) {}
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      return ctx.resume().then(function(){ return ctx; }).catch(function(){ return ctx; });
+    var p;
+    if (ctx.state !== 'running') {
+      try { p = ctx.resume().then(function(){ return ctx; }).catch(function(){ return ctx; }); } catch (e) { p = Promise.resolve(ctx); }
+    } else {
+      p = Promise.resolve(ctx);
     }
-    return Promise.resolve(ctx);
+    return p.then(function (c) {
+      if (c && c.state === 'running') decodeVoicePack(selectedVoicePack);
+      return c;
+    });
+  }
+
+  /* 首次觸碰／按鍵就解鎖音訊並預熱語音；之後從背景回來若仍是 suspended／interrupted，下一次操作再喚醒 */
+  function bindAudioLifecycle() {
+    var events = ['pointerdown', 'touchstart', 'keydown'];
+    function onGesture() {
+      audioGestureSeen = true;
+      primeHtmlVoice();
+      unlockAudio();
+      if (root.speechSynthesis) { try { root.speechSynthesis.resume(); } catch (e) {} }
+    }
+    events.forEach(function (name) {
+      document.addEventListener(name, onGesture, { passive: true });
+    });
+    function onVisible() {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      var ctx = audioContext;
+      if (ctx && ctx.state !== 'running' && audioGestureSeen) {
+        unlockAudio();
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible);
+    root.addEventListener('pageshow', onVisible);
+    root.addEventListener('focus', onVisible);
   }
   function soundWhistle(loud) {
     try {
@@ -1709,7 +1926,10 @@
     }
     panel.addEventListener('input', function(e){
       var k = e.target && e.target.id ? e.target.id.replace('vs-','') : '';
-      if (['rate','voiceVolume','whistleVolume','whistleLength'].indexOf(k) >= 0) { voiceSettings[k] = Number(e.target.value); saveVoiceSettings(); sync(); }
+        if (['rate','voiceVolume','whistleVolume','whistleLength'].indexOf(k) >= 0) {
+          voiceSettings[k] = k === 'voiceVolume' ? clampVoiceVolume(e.target.value) : Number(e.target.value);
+          saveVoiceSettings(); sync();
+        }
     });
     btn.addEventListener('click', function(){ panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; sync(); });
     document.getElementById('vs-close').addEventListener('click', function(){ panel.style.display = 'none'; });
@@ -1720,6 +1940,7 @@
   }
 
   function init() {
+    bindAudioLifecycle();
     loadVoicePack();
     if (root.navigator && root.navigator.serviceWorker) {
       root.navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.update(); }).catch(function () {});
