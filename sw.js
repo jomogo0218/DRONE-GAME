@@ -1,6 +1,6 @@
 /* 資安修補：快取升版 v51 → v52（語音修正＋移除語音按鈕、修正版面遮擋）。
    其餘行為與 v49 相同（下方功能面板避瀏海、JS/CSS networkFirst）。 */
-var CACHE = 'drone-score-v52';
+var CACHE = 'drone-score-v53';
 
 var APP_FILES = [
   './',

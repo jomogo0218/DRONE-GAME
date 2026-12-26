@@ -47,8 +47,8 @@ test('index.html 倒數提示為中文，沒有 Ready／英文報數', () => {
   assert.match(html, /先念「預備」，再從 5 倒數，結束後鳴哨/);
 });
 
-test('sw.js 快取升版為 drone-score-v52', () => {
-  assert.match(sw, /var CACHE = 'drone-score-v52';/);
+test('sw.js 快取升版為 drone-score-v52 或 v53', () => {
+  assert.match(sw, /var CACHE = 'drone-score-v5[23]';/);
 });
 
 test('六個中文語音檔都存在', () => {

@@ -1904,7 +1904,33 @@
       'body.mode-brush #blueCourt > div:last-child{bottom:calc(var(--sab) + 54px)!important;margin-bottom:calc(var(--sab) + 50px)!important}',
       '@media (orientation:portrait){body.mode-brush #blueCourt > div:last-child{margin-bottom:calc(var(--sab) + 84px)!important}}',
       /* 手機橫式刷球：分數縮小並上移，避免被上移後的 +1／-1 蓋住 */
-      '@media (orientation:landscape) and (max-height:500px){body.mode-brush .score-block-blue{transform:translateY(-87px)!important}body.mode-brush .score-num{font-size:clamp(44px,18vh,80px)!important}}'
+      '@media (orientation:landscape) and (max-height:500px){body.mode-brush .score-block-blue{transform:translateY(-87px)!important}body.mode-brush .score-num{font-size:clamp(44px,18vh,80px)!important}}',
+      /* 紀錄視窗：隱藏 Google 試算表連線區塊（網址輸入、儲存網址、立即同步、說明），網址仍在背景使用預設值自動同步 */
+      '#recordModal div:has(> #gasUrlInput){display:none!important}',
+      /* 刷球模式計時卡：所有內容都收在白色卡片內 */
+      'body.mode-brush #centerHud .hud-island{box-sizing:border-box!important;overflow:hidden!important}',
+      'body.mode-brush #centerHud .hud-island *{box-sizing:border-box!important;max-width:100%!important}',
+      'body.mode-brush #liveStatusText{white-space:nowrap!important;writing-mode:horizontal-tb!important}',
+      'body.mode-brush .hud-island > .hud-status-row,body.mode-brush .hud-island > .hud-status-row > div{flex-wrap:nowrap!important;white-space:nowrap!important}',
+      'body.mode-brush .hud-island > .hud-timer-row{max-width:100%!important}',
+      'body.mode-brush #timerProgressTrack{width:100%!important;max-width:160px!important;margin-left:auto!important;margin-right:auto!important}',
+      'body.mode-brush #timerToggleBtn{white-space:nowrap!important;flex-shrink:0!important}',
+      /* 橫式（手機橫式／平板／桌機）：寬橫卡，左邊「● 刷球大賽／時間／進度條」直排，右邊開始鈕 */
+      '@media (orientation:landscape){',
+      ' body.mode-brush #centerHud .hud-island{width:min(500px,86vw)!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto auto!important;align-items:center!important;justify-items:start!important;column-gap:18px!important;row-gap:2px!important;padding:10px 18px!important;text-align:left!important}',
+      ' body.mode-brush .hud-island > .hud-status-row{grid-column:1!important;grid-row:1!important;flex:none!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;margin:0!important;width:auto!important;min-width:0!important}',
+      ' body.mode-brush .hud-island > .hud-timer-row{grid-column:1!important;grid-row:2 / span 2!important;flex:none!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;margin:0!important;width:100%!important}',
+      ' body.mode-brush #mainTimer{font-size:clamp(30px,9vh,52px)!important;line-height:1!important}',
+      ' body.mode-brush #timerProgressTrack{margin-left:0!important;margin-right:0!important;margin-top:0!important;height:5px!important}',
+      ' body.mode-brush .hud-island > .hud-action-row{grid-column:2!important;grid-row:1 / span 3!important;align-self:center!important;justify-self:end!important;flex:none!important;width:auto!important;margin:0!important}',
+      ' body.mode-brush #timerToggleBtn{width:auto!important;min-width:0!important;padding:10px 18px!important}',
+      '}',
+      /* 直式：直排卡片，進度條不超出卡片 */
+      '@media (orientation:portrait){',
+      ' body.mode-brush #centerHud .hud-island{width:min(320px,88vw)!important;padding:12px 16px 14px!important}',
+      ' body.mode-brush .hud-island > .hud-timer-row{width:100%!important}',
+      ' body.mode-brush #timerProgressTrack{max-width:220px!important}',
+      '}',
     ].join('\n');
     document.head.appendChild(style);
     var modal = document.getElementById('orientGuideModal');
