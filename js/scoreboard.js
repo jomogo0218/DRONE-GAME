@@ -1933,6 +1933,13 @@
       '}',
     ].join('\n');
     document.head.appendChild(style);
+    if (!document.getElementById('brushRedesignStyle')) {
+      var brushLink = document.createElement('link');
+      brushLink.id = 'brushRedesignStyle';
+      brushLink.rel = 'stylesheet';
+      brushLink.href = './css/brush-redesign.css';
+      document.head.appendChild(brushLink);
+    }
     var modal = document.getElementById('orientGuideModal');
     if (modal) modal.remove();
   }
